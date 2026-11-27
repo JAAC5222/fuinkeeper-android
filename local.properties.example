@@ -1,0 +1,7 @@
+# Add these lines to local.properties (Android Studio creates that file).
+# Never commit local.properties.
+
+# Base URL of your FuinKeeper backend (HTTPS)
+API_BASE_URL=https://api.example.com/
+# OAuth client ID of type "Web application", the same as GOOGLE_CLIENT_ID in the backend
+GOOGLE_WEB_CLIENT_ID=

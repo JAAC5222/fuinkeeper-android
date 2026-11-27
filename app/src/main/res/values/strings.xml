@@ -1,0 +1,346 @@
+<resources>
+    <string name="app_name">FuinKeeper</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_wallets">Wallets</string>
+    <string name="nav_categories" translatable="false">Categories</string>
+    <string name="nav_shared">Shared</string>
+    <string name="nav_statistics">Statistics</string>
+    <string name="nav_budget">Budget</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_register">Register</string>
+    <string name="nav_account">Account</string>
+
+    <!-- Common actions -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_add">Add</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_see_all">See all</string>
+    <string name="action_register">Register</string>
+    <string name="action_dismiss">Dismiss</string>
+
+    <!-- Common labels -->
+    <string name="label_amount">Amount</string>
+    <string name="label_description">Description</string>
+    <string name="label_note_optional">Note (optional)</string>
+    <string name="label_category">Category</string>
+    <string name="label_wallet">Wallet</string>
+    <string name="label_type">Type</string>
+    <string name="label_name">Name</string>
+    <string name="label_expense">Expense</string>
+    <string name="label_income">Income</string>
+    <string name="label_color">Color</string>
+    <string name="label_icon">Icon</string>
+    <string name="label_currency">Currency</string>
+    <string name="label_expense_mode">Expense mode</string>
+    <string name="expense_mode_personal">Personal</string>
+    <string name="expense_mode_percentages">Percentages</string>
+    <string name="expense_mode_5050">50/50</string>
+    <string name="expense_mode_zero">Loan</string>
+
+    <!-- Home screen -->
+    <string name="home_income_sources">💰 Income Sources</string>
+    <string name="home_wallets_banks">🏦 Wallets &amp; Banks</string>
+    <string name="home_expenses">💸 Expenses</string>
+    <string name="home_recent">🕒 Recent</string>
+    <string name="home_total_balance">Total Balance</string>
+    <string name="home_income_label">Income</string>
+    <string name="home_expense_label">Expenses</string>
+    <string name="home_drop_income_hint">Drop here to add income</string>
+    <string name="home_drop_expense_hint">Drop here to register an expense</string>
+    <string name="home_no_expense_categories">No expense categories.</string>
+    <string name="home_no_wallets">No wallets yet. Add one here to start tracking money.</string>
+    <string name="home_add_wallet">Add wallet</string>
+    <string name="home_add_income_source">Add source</string>
+    <string name="home_add_outcome">Add outcome</string>
+    <string name="home_register_expense">Register Expense</string>
+    <string name="home_register_income">Register Income</string>
+    <string name="home_income_source_label">Source</string>
+    <string name="home_no_income_sources_title">No income sources yet</string>
+    <string name="home_no_income_sources_message">Add an income source from the top row before registering income.</string>
+    <string name="home_pay_from">Pay from</string>
+    <string name="home_available_balance">Available: %1$s</string>
+    <string name="home_exceeds_balance">Exceeds available balance (%1$s)</string>
+    <string name="home_description_reason">Description / Reason</string>
+
+    <!-- Wallets screen -->
+    <string name="wallets_total_net_worth">Total Net Worth</string>
+    <string name="wallets_my_wallets">My Wallets (%1$d)</string>
+    <string name="wallets_no_wallets">No wallets yet. Tap + to create one.</string>
+    <string name="wallets_add_wallet">Add wallet</string>
+    <string name="wallets_dialog_add_title">Add Wallet</string>
+    <string name="wallets_dialog_edit_title">Edit Wallet</string>
+    <string name="wallets_wallet_name">Wallet Name</string>
+    <string name="wallets_initial_balance">Initial Balance</string>
+
+    <!-- Transactions screen -->
+    <string name="transactions_search">Search transactions…</string>
+    <string name="transactions_filter_all">All</string>
+    <string name="transactions_filter_income">Income</string>
+    <string name="transactions_filter_expense">Expense</string>
+    <string name="transactions_filter_transfer">Transfer</string>
+    <string name="transactions_none">No transactions found</string>
+    <string name="transactions_add">Add Transaction</string>
+    <string name="transactions_from_wallet">From Wallet</string>
+    <string name="transactions_to_wallet">To Wallet</string>
+    <string name="transactions_select_wallet">Select wallet</string>
+    <string name="transactions_select_destination">Select destination</string>
+    <string name="transactions_select_category">Select category</string>
+    <string name="transactions_edit">Edit Transaction</string>
+
+    <!-- Budget screen -->
+    <string name="budget_total">Total Budget</string>
+    <string name="budget_spent">Spent</string>
+    <string name="budget_remaining_left">%1$s left</string>
+    <string name="budget_category_budgets">Category Budgets</string>
+    <string name="budget_set_budget_btn">+ Set Budget</string>
+    <string name="budget_none">No budgets set for this month. Tap \'+ Set Budget\' to get started.</string>
+    <string name="budget_left">$%1$.2f left</string>
+    <string name="budget_over">-$%1$.2f</string>
+    <string name="budget_set_monthly">Set Monthly Budget</string>
+    <string name="budget_monthly_limit">Monthly Limit ($)</string>
+
+    <!-- Categories screen -->
+    <string name="categories_add">Add category</string>
+    <string name="categories_tab_expenses">Expenses</string>
+    <string name="categories_tab_income">Income</string>
+    <string name="categories_none">No categories yet. Tap + to add one.</string>
+    <string name="categories_budget_fmt">Budget: %1$s</string>
+    <string name="categories_add_title">Add Category</string>
+    <string name="categories_edit_title">Edit Category</string>
+    <string name="categories_name_label">Category Name</string>
+    <string name="categories_monthly_budget">Monthly Budget (optional)</string>
+
+    <!-- Statistics screen -->
+    <string name="stats_income">Income</string>
+    <string name="stats_expenses">Expenses</string>
+    <string name="stats_net_balance">Net Balance</string>
+    <string name="stats_spending_by_category">Spending by Category</string>
+    <string name="stats_no_data">No expense data for this month</string>
+    <string name="category_detail_title">Category detail</string>
+    <string name="category_detail_edit">Edit</string>
+    <string name="category_detail_movements">Movements</string>
+    <string name="category_detail_no_movements">No movements for this category</string>
+    <string name="category_detail_total_movements">Total movements: %1$d</string>
+    <string name="category_detail_delete_movement_title">Delete movement</string>
+    <string name="category_detail_delete_movement_message">Are you sure you want to delete this movement?</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_lang_system">System default</string>
+    <string name="settings_lang_english">English</string>
+    <string name="settings_lang_spanish">Español</string>
+    <string name="settings_sync">Sync</string>
+    <string name="settings_sync_now">Sync now</string>
+    <string name="settings_syncing">Syncing…</string>
+    <string name="settings_sync_success">Synced successfully</string>
+    <string name="settings_sync_error">Sync failed. Try again.</string>
+    <string name="settings_sync_never">Never synced</string>
+    <string name="settings_last_sync">Last sync: %1$s</string>
+
+    <!-- Auth -->
+    <string name="auth_title">Connect your account</string>
+    <string name="auth_subtitle">Sign in to sync groups and shared expenses.</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_login">Log in</string>
+    <string name="auth_choose_group">Choose a group</string>
+    <string name="auth_no_groups">No groups found for this account.</string>
+    <string name="auth_continue">Continue</string>
+    <string name="auth_logout">Log out</string>
+    <string name="auth_err_missing_credentials">Please enter your email and password.</string>
+    <string name="auth_err_invalid_credentials">Invalid credentials.</string>
+    <string name="auth_err_network">Network error. Please check your connection.</string>
+    <string name="auth_err_group_required">Please choose a group before continuing.</string>
+    <string name="auth_err_server">Server error. Try again in a moment.</string>
+    <string name="auth_err_unknown">Something went wrong. Please try again.</string>
+
+    <!-- Shared balance -->
+    <string name="shared_title">Shared Balance</string>
+    <string name="shared_subtitle">See who owes whom for shared expenses.</string>
+    <string name="shared_select_group">Group</string>
+    <string name="shared_mode_all">All</string>
+    <string name="shared_mode_5050">50/50</string>
+    <string name="shared_mode_percentages">Percentages</string>
+    <string name="shared_mode_0_percent">0%</string>
+    <string name="shared_net_balance_title">Your shared balance</string>
+    <string name="shared_net_balance_amount">%1$+.2f USD</string>
+    <string name="shared_err_no_group">Select a group to see balances.</string>
+    <string name="shared_err_groups">Could not load groups.</string>
+    <string name="shared_err_balance">Could not load shared balances.</string>
+    <string name="shared_no_debts">No pending debts found.</string>
+    <string name="shared_debt_from_to">%1$s owes %2$s</string>
+    <string name="shared_debt_amount">Amount: $%1$.2f</string>
+    <string name="shared_expenses_title">Shared expenses</string>
+    <string name="shared_no_shared_expenses">No shared expenses found.</string>
+    <string name="shared_expense_row_payer">Paid by: %1$s</string>
+    <string name="shared_expense_row_amount">Amount: %1$s</string>
+    <string name="shared_expense_row_date">Date: %1$s</string>
+    <string name="shared_expense_row_tag">Tag: %1$s</string>
+    <string name="shared_monthly_income_title">Monthly income for %1$s</string>
+    <string name="shared_monthly_income_message">Enter your total income for this period to calculate the group percentages.</string>
+    <string name="shared_monthly_income_suggestion">Suggested amount based on your previous record: %1$s</string>
+    <string name="shared_monthly_income_invalid">Enter a valid amount greater than 0.</string>
+    <string name="shared_monthly_income_save_error">Could not save your monthly income. Try again.</string>
+    <string name="shared_monthly_income_load_error">Could not load monthly income data.</string>
+    <string name="shared_monthly_income_context_error">Session context is missing (user or group). Sign in again and choose your group.</string>
+    <string name="shared_monthly_share_title">Income split for %1$s</string>
+    <string name="shared_monthly_share_line">%1$s: %2$s (%3$.2f%%)</string>
+    <string name="shared_income_ready_announcement">Both monthly incomes are registered for %1$s. Your percentage split is ready.</string>
+
+    <!-- Login -->
+    <string name="login_title">Welcome</string>
+    <string name="login_subtitle">Sign in to continue</string>
+    <string name="login_error_network">No connection to the server. Check your network.</string>
+    <string name="login_error_credentials">Google sign-in could not be verified.</string>
+    <string name="login_error_server">Server error. Please try again.</string>
+
+    <!-- Initial setup -->
+    <string name="setup_title">Initial Setup</string>
+    <string name="setup_step_counter">STEP %1$d OF 3</string>
+    <string name="setup_subtitle">Choose your common income sources, wallets/banks, and outcomes. You can edit everything later.</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_finish">Start Using App</string>
+    <string name="setup_step_income">Income</string>
+    <string name="setup_step_wallets">Wallets</string>
+    <string name="setup_step_outcomes">Outcomes</string>
+    <string name="setup_income_title">What are your income sources?</string>
+    <string name="setup_income_subtitle">Select suggested sources and add your own.</string>
+    <string name="setup_wallet_title">Where do you keep your money?</string>
+    <string name="setup_wallet_subtitle">Pick your wallets/banks/cards. We will set initial balance to 0.</string>
+    <string name="setup_outcomes_title">What outcomes do you want to track?</string>
+    <string name="setup_outcomes_subtitle">These become expense categories for your monthly tracking.</string>
+    <string name="setup_add_income_source">New income source</string>
+    <string name="setup_add_wallet">New wallet or bank</string>
+    <string name="setup_add_outcome">New outcome category</string>
+    <string name="setup_edit_item">Edit item</string>
+    <string name="setup_select_at_least_one">Select at least one option to continue.</string>
+    <string name="setup_select_required">Select at least one income source, one wallet, and one outcome.</string>
+    <string name="setup_complete_message">Setup complete. Welcome!</string>
+    <string name="setup_wallet_type_cash">Cash</string>
+    <string name="setup_wallet_type_card">Card</string>
+    <string name="setup_wallet_type_savings">Savings</string>
+    <string name="setup_wallet_type_investment">Investment</string>
+    <string name="setup_option_income_salary">Salary</string>
+    <string name="setup_option_income_freelance">Freelance</string>
+    <string name="setup_option_income_investment">Investment</string>
+    <string name="setup_option_income_business">Business</string>
+    <string name="setup_option_expense_housing">Housing</string>
+    <string name="setup_option_expense_food">Food &amp; Dining</string>
+    <string name="setup_option_expense_transport">Transport</string>
+    <string name="setup_option_expense_health">Health</string>
+    <string name="setup_option_expense_shopping">Shopping</string>
+    <string name="setup_option_expense_entertainment">Entertainment</string>
+    <string name="setup_option_wallet_cash">Wallet</string>
+    <string name="setup_option_wallet_debit">Debit</string>
+    <string name="setup_option_wallet_credit">Credit</string>
+
+    <!-- Snackbar / ViewModel messages -->
+    <string name="err_amount_positive">Amount must be greater than 0</string>
+    <string name="err_select_wallet">Please select a wallet</string>
+    <string name="err_select_category">Please select a category</string>
+    <string name="err_select_destination_wallet">Please select a destination wallet</string>
+    <string name="err_wallet_name_empty">Wallet name cannot be empty</string>
+    <string name="err_category_name_empty">Category name cannot be empty</string>
+    <string name="err_only_expense_categories">Only expense categories allowed</string>
+    <string name="err_wallet_not_found">Wallet not found</string>
+    <string name="err_category_not_found">Category not found</string>
+    <string name="err_insufficient_balance">Insufficient balance. Available: %1$s</string>
+    <string name="err_transfer_same_wallet">Destination wallet must be different</string>
+    <string name="msg_expense_registered">Expense registered ✓</string>
+    <string name="msg_income_registered">Income registered ✓</string>
+    <string name="msg_wallet_created">Wallet created!</string>
+    <string name="msg_income_source_created">Income source created!</string>
+    <string name="msg_outcome_created">Outcome category created!</string>
+    <string name="err_only_income_sources">Only income sources allowed</string>
+    <string name="err_insufficient_balance_wallet">Insufficient balance in %1$s. Available: %2$s</string>
+    <string name="msg_transaction_added">Transaction added!</string>
+    <string name="msg_transaction_updated">Transaction updated!</string>
+    <string name="msg_transaction_deleted">Transaction deleted</string>
+    <string name="msg_category_updated">Category updated!</string>
+    <string name="msg_category_deleted">Category deleted</string>
+    <string name="msg_wallet_updated">Wallet updated!</string>
+    <string name="msg_wallet_deleted">Wallet deleted</string>
+
+    <!-- Home screen (extra) -->
+    <string name="home_section_income">Income sources</string>
+    <string name="home_section_wallets">Wallets</string>
+    <string name="home_section_expenses">Expenses</string>
+    <string name="home_section_recent">Recent transactions</string>
+    <string name="home_no_transactions">No transactions yet</string>
+    <string name="home_no_note">No note</string>
+    <string name="home_add_income_to_wallet">Add income to wallet</string>
+    <string name="home_net_savings">Net savings</string>
+    <string name="home_wallets_overview">Wallets</string>
+
+    <!-- Register V2 -->
+    <string name="register_wallets_banks">Wallets &amp; Banks</string>
+    <string name="register_spending_categories">Spending Categories</string>
+    <string name="register_add_expense_category">Add expense category</string>
+    <string name="register_category_name">Category name</string>
+    <string name="register_add_income_source">Add income source</string>
+    <string name="register_income_source_name">Income source name</string>
+    <string name="register_add_wallet_bank">Add wallet or bank</string>
+    <string name="register_transaction_title">%1$s -&gt; %2$s</string>
+
+    <!-- Statistics V2 -->
+    <string name="stats_monthly_performance">Monthly Performance</string>
+    <string name="stats_healthy_growth">Healthy Growth</string>
+    <string name="stats_savings_rate">Savings Rate</string>
+    <string name="login_google_button">Sign in with Google</string>
+    <string name="login_error_not_allowed">This account is not allowed on this server.</string>
+    <string name="login_error_google">Could not sign in with Google. Check that this device has a Google account.</string>
+    <string name="transactions_selected_count">%1$d selected</string>
+    <string name="transactions_select_all">Select all</string>
+    <string name="transactions_delete_title">Delete transactions</string>
+    <string name="transactions_delete_message">Transactions to delete: %1$d. This cannot be undone.</string>
+    <string name="transactions_revert_balance">Also revert the wallet balance</string>
+    <string name="transactions_revert_balance_hint">Uncheck this if these transactions were never reflected in your wallets, such as old test entries.</string>
+    <string name="msg_transactions_deleted">Transactions deleted: %1$d</string>
+    <string name="register_edit_income_source">Edit income source</string>
+    <string name="register_edit_wallet_bank">Edit wallet or bank</string>
+    <string name="register_wallet_balance">Balance</string>
+    <string name="register_delete_income_source">Delete income source</string>
+    <string name="register_delete_income_source_message">Delete \'%1$s\'? Its transactions are kept, but they will no longer have an income source.</string>
+    <string name="register_delete_wallet_bank">Delete wallet or bank</string>
+    <string name="register_delete_wallet_bank_message">Delete \'%1$s\'? Its transactions will be deleted too. This cannot be undone.</string>
+    <string name="shared_pay_button">Pay %1$s (%2$s)</string>
+    <string name="shared_pay_title">Pay debt</string>
+    <string name="shared_pay_summary">You owe %1$s %2$s</string>
+    <string name="shared_pay_full">Full amount</string>
+    <string name="shared_pay_other">Other amount</string>
+    <string name="shared_pay_invalid">Enter an amount greater than zero and no higher than the debt.</string>
+    <string name="shared_pay_error">Could not register the payment. Check the balance before trying again.</string>
+    <string name="shared_pay_confirm">Register payment</string>
+    <string name="shared_payment_registered">Payment registered</string>
+    <string name="shared_pay_from">Pay from</string>
+    <string name="shared_no_wallets">Create a wallet or bank first.</string>
+    <string name="shared_pay_note">Debt payment to %1$s</string>
+    <string name="received_payment_title">Payment received</string>
+    <string name="received_payment_message">%1$s paid you %2$s on %3$s.</string>
+    <string name="received_payment_question">Where did the money go?</string>
+    <string name="received_payment_confirm">Add to wallet</string>
+    <string name="received_payment_later">Later</string>
+    <string name="received_payment_skip">Do not add</string>
+    <string name="received_payment_note">Debt payment from %1$s</string>
+    <string name="received_payment_error">Could not save. Try again.</string>
+    <string name="expense_date">Date</string>
+    <string name="expense_today">today</string>
+    <string name="expense_pick_date">Pick a date</string>
+    <string name="expense_note_hint">Type a comment</string>
+    <string name="action_done">Done</string>
+    <string name="expense_next_field">Next field</string>
+    <string name="shared_monthly_income_edit">Edit my income (%1$s)</string>
+    <string name="transfer_row_title">Transfer: %1$s → %2$s</string>
+    <string name="msg_transfer_registered">Transfer registered</string>
+</resources>
