@@ -1,5 +1,6 @@
 package com.example.finance.presentation.register
 
+import com.example.finance.presentation.components.TranslatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,6 +45,7 @@ import com.example.finance.domain.model.ExpenseMode
 import com.example.finance.domain.model.Wallet
 import com.example.finance.presentation.components.AnimatedAmountText
 import com.example.finance.presentation.components.bouncyClickable
+import com.example.finance.presentation.components.walletBalanceText
 import com.example.finance.presentation.home.HomeViewModel
 import com.example.finance.presentation.theme.FinTheme
 import com.example.finance.presentation.theme.MoneyMedium
@@ -92,6 +94,7 @@ fun RegisterScreenV2(
     var showAddWalletDialog by remember { mutableStateOf(false) }
     var newWalletName by remember { mutableStateOf("") }
     var newWalletBalance by remember { mutableStateOf("") }
+    var newWalletIsCredit by remember { mutableStateOf(false) }
 
     var showAddExpenseCategoryDialog by remember { mutableStateOf(false) }
     var newExpenseName by remember { mutableStateOf("") }
@@ -236,37 +239,40 @@ fun RegisterScreenV2(
                             modifier = Modifier.padding(horizontal = 4.dp),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(
-                                count = state.incomeCategories.size + 1,
-                                key = { index -> state.incomeCategories.getOrNull(index)?.id ?: -1L }
-                            ) { index ->
-                                if (index < state.incomeCategories.size) {
-                                    val cat = state.incomeCategories[index]
-                                    DraggableCircleItemV2(
-                                        name = cat.name,
-                                        iconName = cat.iconName,
-                                        colorHex = cat.colorHex,
-                                        received = state.receivedByCategory[cat.id] ?: 0.0,
-                                        onClick = { editingIncomeId = cat.id },
-                                        onDragStart = { center ->
-                                            onItemDragStart(
-                                                "INCOME",
-                                                cat.id,
-                                                cat.name,
-                                                cat.iconName,
-                                                cat.colorHex,
-                                                center
-                                            )
-                                        },
-                                        onDragDelta = ::onItemDragDelta,
-                                        onDragEnd = ::onItemDragEnd
-                                    )
-                                } else {
-                                    AddCircleButtonV2(onClick = { showAddIncomeDialog = true })
+                        TranslatedContent(state.incomeCategories.map { it.name }) { incomeNames ->
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(
+                                    count = state.incomeCategories.size + 1,
+                                    key = { index -> state.incomeCategories.getOrNull(index)?.id ?: -1L }
+                                ) { index ->
+                                    if (index < state.incomeCategories.size) {
+                                        val cat = state.incomeCategories[index]
+                                        DraggableCircleItemV2(
+                                            name = cat.name,
+                                            displayName = incomeNames[index],
+                                            iconName = cat.iconName,
+                                            colorHex = cat.colorHex,
+                                            received = state.receivedByCategory[cat.id] ?: 0.0,
+                                            onClick = { editingIncomeId = cat.id },
+                                            onDragStart = { center ->
+                                                onItemDragStart(
+                                                    "INCOME",
+                                                    cat.id,
+                                                    cat.name,
+                                                    cat.iconName,
+                                                    cat.colorHex,
+                                                    center
+                                                )
+                                            },
+                                            onDragDelta = ::onItemDragDelta,
+                                            onDragEnd = ::onItemDragEnd
+                                        )
+                                    } else {
+                                        AddCircleButtonV2(onClick = { showAddIncomeDialog = true })
+                                    }
                                 }
                             }
                         }
@@ -340,38 +346,41 @@ fun RegisterScreenV2(
                             modifier = Modifier.padding(horizontal = 4.dp),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            val expenseCountWithAdd = state.expenseCategories.size + 1
-                            (0 until expenseCountWithAdd).toList().chunked(4).forEach { rowIndices ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    rowIndices.forEach { index ->
-                                        if (index < state.expenseCategories.size) {
-                                            val cat = state.expenseCategories[index]
-                                            ExpenseCircleV2(
-                                                category = cat,
-                                                spent = state.spentByCategory[cat.id] ?: 0.0,
-                                                isHovered = hoveredExpenseId == cat.id,
-                                                onBoundsChanged = { expenseBounds[cat.id] = it },
-                                                onLongPress = { onCategoryLongPress(cat.id) },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.weight(1f),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                AddCircleButtonV2(onClick = { showAddExpenseCategoryDialog = true })
+                        TranslatedContent(state.expenseCategories.map { it.name }) { expenseNames ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val expenseCountWithAdd = state.expenseCategories.size + 1
+                                (0 until expenseCountWithAdd).toList().chunked(4).forEach { rowIndices ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        rowIndices.forEach { index ->
+                                            if (index < state.expenseCategories.size) {
+                                                val cat = state.expenseCategories[index]
+                                                ExpenseCircleV2(
+                                                    category = cat,
+                                                    displayName = expenseNames[index],
+                                                    spent = state.spentByCategory[cat.id] ?: 0.0,
+                                                    isHovered = hoveredExpenseId == cat.id,
+                                                    onBoundsChanged = { expenseBounds[cat.id] = it },
+                                                    onLongPress = { onCategoryLongPress(cat.id) },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier.weight(1f),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    AddCircleButtonV2(onClick = { showAddExpenseCategoryDialog = true })
+                                                }
                                             }
                                         }
-                                    }
-                                    repeat(4 - rowIndices.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                                        repeat(4 - rowIndices.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
@@ -547,9 +556,17 @@ fun RegisterScreenV2(
                             OutlinedTextField(
                                 value = newWalletBalance,
                                 onValueChange = { newWalletBalance = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                label = { Text(stringResource(R.string.wallets_initial_balance)) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (newWalletIsCredit) R.string.wallets_current_debt
+                                            else R.string.wallets_initial_balance
+                                        )
+                                    )
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            CreditCardSwitch(checked = newWalletIsCredit, onCheckedChange = { newWalletIsCredit = it })
                         }
                     },
                     confirmButton = {
@@ -559,14 +576,15 @@ fun RegisterScreenV2(
                                 if (name.isNotEmpty()) {
                                     viewModel.createWallet(
                                         name = name,
-                                        type = WalletType.CASH,
+                                        type = if (newWalletIsCredit) WalletType.CREDIT else WalletType.CASH,
                                         balance = newWalletBalance.toDoubleOrNull() ?: 0.0,
                                         currency = "USD",
                                         colorHex = categoryColors[7],
-                                        iconName = "account_balance_wallet"
+                                        iconName = if (newWalletIsCredit) "credit_card" else "account_balance_wallet"
                                     )
                                     newWalletName = ""
                                     newWalletBalance = ""
+                                    newWalletIsCredit = false
                                     showAddWalletDialog = false
                                 }
                             },
@@ -728,6 +746,7 @@ private fun TransactionDropDialogV2(
 @Composable
 private fun DraggableCircleItemV2(
     name: String,
+    displayName: String,
     iconName: String,
     colorHex: String,
     received: Double,
@@ -781,7 +800,7 @@ private fun DraggableCircleItemV2(
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            name,
+            displayName,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -882,7 +901,7 @@ private fun WalletCardV2(
                     )
                 )
                 Text(
-                    formatMoney(wallet.balance),
+                    walletBalanceText(wallet),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.primary,
@@ -897,6 +916,7 @@ private fun WalletCardV2(
 @Composable
 private fun ExpenseCircleV2(
     category: Category,
+    displayName: String,
     spent: Double,
     isHovered: Boolean,
     onBoundsChanged: (Rect) -> Unit,
@@ -970,7 +990,7 @@ private fun ExpenseCircleV2(
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            category.name,
+            displayName,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
             textAlign = TextAlign.Center,
             maxLines = 1,

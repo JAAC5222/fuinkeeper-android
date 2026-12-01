@@ -22,16 +22,19 @@ import com.example.finance.data.remote.ExpenseCreateDto
 import com.example.finance.data.remote.ExpensePublicDto
 import com.example.finance.data.remote.FuinKeeperApi
 import com.example.finance.data.remote.TransactionCreateDto
+import com.example.finance.data.remote.TransactionDto
 import com.example.finance.data.remote.TransactionUpdateDto
 import com.example.finance.data.remote.WalletCreateDto
 import com.example.finance.data.remote.WalletUpdateDto
 import com.example.finance.domain.model.ExpenseMode
+import com.example.finance.domain.model.SharedDescription
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +71,31 @@ class SyncManager @Inject constructor(
      */
     suspend fun sync(): SyncResult = syncMutex.withLock { runSync() }
 
+    /**
+     * Id local de la transacción que originó un gasto compartido propio, o null si este
+     * dispositivo no tiene ninguna. Si faltaba el enlace, lo guarda.
+     */
+    suspend fun linkTransaction(groupId: String, expenseId: String): Long? = syncMutex.withLock {
+        val linked = transactionDao.getBySharedRemoteId(expenseId)
+        if (linked != null) {
+            check(linked.syncStatus != SyncStatus.DELETED) { "La transacción está pendiente de borrarse" }
+            return@withLock linked.id
+        }
+
+        val userId = appPreferences.userId.first() ?: api.me().id
+        val expenses = api.listExpenses(groupId)
+        val expense = expenses.firstOrNull { it.id == expenseId && it.paid_by_user.id == userId }
+            ?: return@withLock null
+        val expenseIds = expenses.map { it.id }.toSet()
+        val original = transactionDao.getAllTransactions().first().firstOrNull {
+            it.syncStatus == SyncStatus.SYNCED && it.isSharedExpense() &&
+                (it.sharedRemoteId == null || it.sharedRemoteId !in expenseIds) &&
+                expense.reflects(it.note, it.date, it.amount)
+        } ?: return@withLock null
+        transactionDao.insertTransaction(original.copy(sharedRemoteId = expenseId))
+        original.id
+    }
+
     private suspend fun runSync(): SyncResult {
         if (!supportsCrudApi()) {
             val result = syncSharedApi()
@@ -86,7 +114,7 @@ class SyncManager @Inject constructor(
         // Antes que las transacciones personales, mientras siguen pendientes.
         val sharedPush = pushSharedExpenses(errors)
         pushed += sharedPush.pushed
-        pushed += pushTransactions(errors, sharedPush.failedIds)
+        pushed += pushTransactions(errors, sharedPush)
         // Después de las transacciones: el saldo local (absoluto) es el que prevalece.
         pushed += pushWallets(errors)
         pushed += pushBudgets(errors)
@@ -178,59 +206,182 @@ class SyncManager @Inject constructor(
         return resolved
     }
 
-    private data class SharedPushResult(val pushed: Int, val failedIds: Set<Long>)
+    private data class SharedPushResult(
+        val pushed: Int = 0,
+        val failedIds: Set<Long> = emptySet(),
+        /** Su versión anterior no debe sobrescribirse: hace falta para hallar su gasto compartido. */
+        val heldIds: Set<Long> = emptySet()
+    )
 
     /**
      * Refleja en /groups/{id}/expenses los gastos pendientes etiquetados como
      * compartidos ([MODE:...]): crea, reemplaza (la API no tiene PUT) o borra.
      * Los que fallan se devuelven para que sigan pendientes y se reintenten.
+     *
+     * El id del gasto compartido solo se guarda en el dispositivo que lo creó. Si falta
+     * (reinstalación u otro equipo), se busca con la versión de la transacción que aún
+     * tiene el backend; por eso esto corre antes que [pushTransactions].
      */
     private suspend fun pushSharedExpenses(errors: MutableList<String>): SharedPushResult {
-        val pending = transactionDao.getPending().filter {
-            it.sharedRemoteId != null || (it.syncStatus == SyncStatus.PENDING && it.isSharedExpense())
+        try {
+            resolveCreateAttempts()
+        } catch (e: Exception) {
+            errors.add("Shared expenses: ${e.message}")
+            Log.w(TAG, "Failed to check unconfirmed shared expenses", e)
+            // Sin comprobarlos, crear de nuevo podría duplicarlos.
+            val waiting = transactionDao.getPending()
+            return SharedPushResult(
+                failedIds = waiting.map { it.id }.toSet(),
+                heldIds = waiting.filter { it.remoteId != null }.map { it.id }.toSet()
+            )
         }
-        if (pending.isEmpty()) return SharedPushResult(0, emptySet())
+
+        val changed = transactionDao.getPending()
+        val uploadedIds = changed.filter { it.remoteId != null }.map { it.id }.toSet()
+
+        // Versión anterior de las transacciones que ya eran un gasto compartido.
+        val previous: Map<Long, TransactionDto> = if (uploadedIds.isEmpty()) {
+            emptyMap()
+        } else {
+            try {
+                val remote = api.listTransactions().associateBy { it.id }
+                changed.mapNotNull { entity ->
+                    remote[entity.remoteId]
+                        ?.takeIf { isSharedExpense(it.type, it.note) }
+                        ?.let { entity.id to it }
+                }.toMap()
+            } catch (e: Exception) {
+                errors.add("Shared expenses: ${e.message}")
+                Log.w(TAG, "Failed to load previous shared transactions", e)
+                return SharedPushResult(failedIds = uploadedIds, heldIds = uploadedIds)
+            }
+        }
+
+        val pending = changed.filter {
+            it.sharedRemoteId != null || it.id in previous ||
+                (it.syncStatus == SyncStatus.PENDING && it.isSharedExpense())
+        }
+        if (pending.isEmpty()) return SharedPushResult()
 
         val groupId = resolveGroupId()
         val userId = appPreferences.userId.first()
             ?: runCatching { api.me().id }.getOrNull()
         if (groupId == null || userId == null) {
             errors.add("Shared expenses: no shared group or user available yet")
-            return SharedPushResult(0, pending.map { it.id }.toSet())
+            val ids = pending.map { it.id }.toSet()
+            return SharedPushResult(failedIds = ids, heldIds = ids intersect uploadedIds)
         }
 
         var count = 0
         val failed = mutableSetOf<Long>()
+        val held = mutableSetOf<Long>()
         for (entity in pending) {
+            val old = previous[entity.id]
+            var resolved = false
             try {
-                val request = if (entity.syncStatus == SyncStatus.PENDING && entity.isSharedExpense()) {
-                    entity.toExpenseDto(userId)
-                } else {
-                    null // Borrado, o dejó de ser compartido.
-                }
+                val keep = entity.syncStatus == SyncStatus.PENDING && entity.isSharedExpense()
+                var remoteId = entity.sharedRemoteId
+                var existing: ExpensePublicDto? = null
 
-                val remoteId = entity.sharedRemoteId
-                if (remoteId != null) {
-                    val unchanged = request != null &&
-                        api.listExpenses(groupId).any { it.id == remoteId && it.matches(request) }
-                    if (unchanged) continue
-                    deleteSharedExpense(groupId, remoteId)
-                    saveSharedRemoteId(entity, null)
+                if (remoteId != null || old != null) {
+                    val expenses = api.listExpenses(groupId)
+                    existing = expenses.firstOrNull { it.id == remoteId }
+                    // Sin enlace, o apunta a un gasto que otro dispositivo ya reemplazó.
+                    if (existing == null && old != null) {
+                        existing = findExpenseOf(old, expenses, userId, entity.id)
+                        existing?.let {
+                            remoteId = it.id
+                            saveSharedRemoteId(entity, it.id)
+                        }
+                    }
+                }
+                resolved = true
+
+                // null: borrado, o dejó de ser compartido.
+                var request = if (keep) entity.toExpenseDto(userId) else null
+
+                val replacedId = remoteId
+                if (replacedId != null) {
+                    if (keep) {
+                        val ref = existing?.let { SharedDescription.parse(it.description).ref }
+                        if (existing != null && existing.matches(entity.toExpenseDto(userId, ref))) continue
+                        // El reemplazo hereda la referencia para no perder los pagos ya hechos.
+                        request = entity.toExpenseDto(userId, ref ?: replacedId)
+                    }
+                    deleteSharedExpense(groupId, replacedId)
+                    // Si se va a recrear, el id viejo se conserva hasta lograrlo: es su referencia.
+                    if (!keep) saveSharedRemoteId(entity, null)
                     count++
                 }
 
                 if (request != null) {
-                    val remote = api.createExpense(groupId, request)
-                    saveSharedRemoteId(entity, remote.id)
+                    createSharedExpense(groupId, entity, request)
                     count++
                 }
             } catch (e: Exception) {
                 failed.add(entity.id)
+                if (!resolved && entity.id in uploadedIds) held.add(entity.id)
                 errors.add("Shared expense ${entity.id}: ${e.message}")
                 Log.w(TAG, "Failed to push shared expense ${entity.id}", e)
             }
         }
-        return SharedPushResult(count, failed)
+        return SharedPushResult(count, failed, held)
+    }
+
+    private suspend fun createSharedExpense(groupId: String, entity: TransactionEntity, request: ExpenseCreateDto) {
+        val previousIds = api.listExpenses(groupId).filter { it.matches(request) }.map { it.id }
+        val attempt = SharedCreateAttempt(entity.id, groupId, request, previousIds).encode()
+        appPreferences.addSharedCreateAttempt(attempt)
+        val remote = try {
+            api.createExpense(groupId, request)
+        } catch (e: HttpException) {
+            // Un 4xx asegura que no se creó; con otros errores no se sabe.
+            if (e.code() in 400..499) appPreferences.removeSharedCreateAttempt(attempt)
+            throw e
+        }
+        saveSharedRemoteId(entity, remote.id)
+        appPreferences.removeSharedCreateAttempt(attempt)
+    }
+
+    /** Enlaza los gastos que se crearon sin que llegara la respuesta. */
+    private suspend fun resolveCreateAttempts() {
+        for (value in appPreferences.sharedCreateAttempts.first()) {
+            val attempt = SharedCreateAttempt.decode(value)
+            val created = api.listExpenses(attempt.groupId).firstOrNull {
+                attempt.isResult(it) && transactionDao.getBySharedRemoteId(it.id) == null
+            }
+            if (created != null) {
+                val entity = transactionDao.getTransactionById(attempt.localId)
+                // La transacción se borró antes de confirmarse: su gasto sobra.
+                if (entity == null) deleteSharedExpense(attempt.groupId, created.id)
+                else saveSharedRemoteId(entity, created.id)
+            }
+            appPreferences.removeSharedCreateAttempt(value)
+        }
+    }
+
+    /** El gasto compartido propio que corresponde a [old] y no pertenece a otra transacción. */
+    private suspend fun findExpenseOf(
+        old: TransactionDto,
+        expenses: List<ExpensePublicDto>,
+        userId: String,
+        localId: Long
+    ): ExpensePublicDto? {
+        val date = isoToMillis(old.date)
+        return expenses.firstOrNull { expense ->
+            expense.paid_by_user.id == userId && expense.reflects(old.note, date, old.amount) &&
+                transactionDao.getBySharedRemoteId(expense.id).let { it == null || it.id == localId }
+        }
+    }
+
+    /** Si este gasto es el que corresponde a una transacción con estos datos. */
+    private fun ExpensePublicDto.reflects(note: String, date: Long, amount: Double): Boolean {
+        val (mode, cleanNote) = ExpenseMode.parseFromStoredNote(note)
+        return is_shared &&
+            category == mode.toApiCategory() &&
+            period == millisToPeriod(date) &&
+            abs(total_amount - amount) < 0.005 &&
+            SharedDescription.parse(description).comment == SharedDescription.parse(cleanNote).comment
     }
 
     // Las subidas tardan: antes de guardar se relee la fila para no pisar cambios del usuario.
@@ -279,14 +430,21 @@ class SyncManager @Inject constructor(
         )
     }
 
-    private fun TransactionEntity.isSharedExpense(): Boolean =
-        type == TransactionType.EXPENSE && ExpenseMode.parseFromStoredNote(note).first != ExpenseMode.PERSONAL
+    private fun TransactionEntity.isSharedExpense(): Boolean = isSharedExpense(type.name, note)
 
-    private fun TransactionEntity.toExpenseDto(userId: String): ExpenseCreateDto {
+    private fun isSharedExpense(type: String, note: String): Boolean =
+        type == TransactionType.EXPENSE.name &&
+            ExpenseMode.parseFromStoredNote(note).first != ExpenseMode.PERSONAL
+
+    private suspend fun TransactionEntity.toExpenseDto(userId: String, ref: String? = null): ExpenseCreateDto {
         val (mode, cleanNote) = ExpenseMode.parseFromStoredNote(note)
         val tag = mode.toApiCategory()
         return ExpenseCreateDto(
-            description = cleanNote.ifBlank { tag },
+            description = SharedDescription(
+                comment = cleanNote,
+                categoryName = categoryId?.let { categoryDao.getCategoryById(it)?.name },
+                ref = ref
+            ).encode().ifBlank { tag },
             total_amount = amount,
             category = tag,
             paid_by_id = userId,
@@ -294,10 +452,6 @@ class SyncManager @Inject constructor(
             is_shared = true
         )
     }
-
-    private fun ExpensePublicDto.matches(request: ExpenseCreateDto): Boolean =
-        description == request.description && total_amount == request.total_amount &&
-            category == request.category && period == request.period
 
     private suspend fun deleteSharedExpense(groupId: String, expenseId: String) {
         try {
@@ -477,17 +631,18 @@ class SyncManager @Inject constructor(
         return count
     }
 
-    private suspend fun pushTransactions(errors: MutableList<String>, sharedFailedIds: Set<Long>): Int {
+    private suspend fun pushTransactions(errors: MutableList<String>, shared: SharedPushResult): Int {
         var count = 0
         val pending = transactionDao.getPending()
         Log.d(TAG, "pushTransactions: ${pending.size} pending")
         for (entity in pending) {
+            if (entity.id in shared.heldIds) continue
             try {
                 when (entity.syncStatus) {
                     SyncStatus.PENDING -> {
                         // Si falló su gasto compartido, sigue pendiente para reintentarlo.
                         val statusAfterPush =
-                            if (entity.id in sharedFailedIds) SyncStatus.PENDING else SyncStatus.SYNCED
+                            if (entity.id in shared.failedIds) SyncStatus.PENDING else SyncStatus.SYNCED
                         val walletRemoteId = walletDao.getWalletById(entity.walletId)?.remoteId ?: continue
                         val categoryRemoteId = entity.categoryId?.let { categoryDao.getCategoryById(it)?.remoteId }
                         val toWalletRemoteId = entity.toWalletId?.let { walletDao.getWalletById(it)?.remoteId }
@@ -527,7 +682,7 @@ class SyncManager @Inject constructor(
                     }
                     SyncStatus.DELETED -> {
                         // No perder la fila mientras su gasto compartido siga sin borrarse.
-                        if (entity.id in sharedFailedIds) continue
+                        if (entity.id in shared.failedIds) continue
                         entity.remoteId?.let { remoteId ->
                             try {
                                 api.deleteTransaction(remoteId)

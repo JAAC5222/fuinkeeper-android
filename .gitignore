@@ -55,3 +55,6 @@ captures/
 # Local tooling state: may contain credentials
 .claude/
 .idea/
+
+# Historial local de cambios
+/HISTORIAL.md

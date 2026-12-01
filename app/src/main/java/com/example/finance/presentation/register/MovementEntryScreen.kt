@@ -81,7 +81,7 @@ fun MovementEntryScreen(
 
     val date = LocalDate.ofEpochDay(epochDay)
     val amount = AmountExpression.evaluate(expression)?.toDouble()
-    val insufficient = amount != null && amount > wallet.balance + 0.005
+    val insufficient = amount != null && !wallet.canCover(amount)
     val canSave = amount != null && amount > 0.0 && !insufficient && !saved
 
     Dialog(

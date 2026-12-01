@@ -1,5 +1,8 @@
 package com.example.finance.presentation.settings
 
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -92,6 +95,35 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                         onClick = { viewModel.setLanguage(code) }
                     )
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = state.translateContent,
+                            role = Role.Switch,
+                            onValueChange = { viewModel.setTranslateContent(it) }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(stringResource(R.string.settings_translate_content), modifier = Modifier.weight(1f))
+                    Switch(checked = state.translateContent, onCheckedChange = null)
+                }
+                Text(
+                    stringResource(R.string.settings_translate_content_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val uriHandler = LocalUriHandler.current
+                val translateUrl = stringResource(R.string.translation_service_url)
+                TextButton(onClick = { runCatching { uriHandler.openUri(translateUrl) } }) {
+                    Text(stringResource(R.string.settings_translation_service_link))
+                }
+                Text(
+                    stringResource(R.string.translation_disclaimer),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

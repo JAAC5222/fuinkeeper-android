@@ -1,5 +1,6 @@
 package com.example.finance.presentation.budget
 
+import com.example.finance.presentation.components.TranslatedContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -166,7 +167,9 @@ fun BudgetSummaryCard(summary: BudgetSummary) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(summary.categoryName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    TranslatedContent(listOf(summary.categoryName)) { (name) ->
+                        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     Text("${formatMoney(summary.spentAmount)} / ${formatMoney(summary.limitAmount)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(

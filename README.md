@@ -3,6 +3,13 @@
 Client for the FuinKeeper backend. Sign-in is Google only; the backend decides
 which accounts are allowed.
 
+## Translation
+
+Comments and category names are translated on the device. Google Translate
+powers translation within this application
+([Cloud Translation](https://cloud.google.com/translate)). Any store listing or
+help page for the app must say the same and include that link.
+
 ## Setup
 
 1. Deploy the backend and note its HTTPS URL.

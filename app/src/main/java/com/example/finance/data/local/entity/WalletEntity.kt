@@ -3,7 +3,8 @@ package com.example.finance.data.local.entity
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-enum class WalletType { CASH, CARD, SAVINGS, INVESTMENT }
+/** En [CREDIT] el saldo es la deuda: sube al gastar, baja al abonar y resta del balance total. */
+enum class WalletType { CASH, CARD, SAVINGS, INVESTMENT, CREDIT }
 
 @Entity(tableName = "wallets")
 data class WalletEntity(

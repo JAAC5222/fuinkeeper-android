@@ -421,7 +421,10 @@ private fun WalletStep(
         onIconSelected = { selectedIcon = it },
         onAddCustom = { name, color, icon -> onAddCustom(name, walletType, color, icon) },
         extraControls = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 WalletType.entries.forEach { type ->
                     FilterChip(
                         selected = walletType == type,
@@ -762,6 +765,7 @@ private fun WalletType.labelResId(): Int = when (this) {
     WalletType.CARD -> R.string.setup_wallet_type_card
     WalletType.SAVINGS -> R.string.setup_wallet_type_savings
     WalletType.INVESTMENT -> R.string.setup_wallet_type_investment
+    WalletType.CREDIT -> R.string.setup_wallet_type_credit
 }
 
 /* ── Step scaffold (shared layout for each step) ───────────────────────── */

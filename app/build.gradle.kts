@@ -56,6 +56,10 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // android.util.Log no hace nada en las pruebas locales.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -82,6 +86,10 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play.services)
     implementation(libs.googleid)
+
+    // Traducción de comentarios y categorías
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
 
     // Hilt
     implementation(libs.hilt.android)

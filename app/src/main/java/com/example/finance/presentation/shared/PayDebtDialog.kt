@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.example.finance.R
 import com.example.finance.domain.model.SharedDebt
 import com.example.finance.domain.model.Wallet
+import com.example.finance.presentation.components.walletBalanceText
 import com.example.finance.util.formatMoney
 import kotlin.math.abs
 
@@ -43,14 +44,19 @@ fun PayDebtDialog(
     isPaying: Boolean,
     failed: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (amount: Double, walletId: Long, note: String) -> Unit
+    onConfirm: (amount: Double, walletId: Long, note: String) -> Unit,
+    title: String = stringResource(R.string.shared_pay_title),
+    summary: String = stringResource(R.string.shared_pay_summary, debt.toUserName, formatMoney(debt.amount)),
+    note: String = stringResource(R.string.shared_pay_note, debt.toUserName),
+    /** En false solo se puede pagar el importe completo. */
+    allowPartial: Boolean = true,
+    warning: String? = null
 ) {
     var payFull by rememberSaveable(debt.toUserId) { mutableStateOf(true) }
     var input by rememberSaveable(debt.toUserId) { mutableStateOf("") }
 
     var walletId by rememberSaveable(debt.toUserId) { mutableStateOf<Long?>(null) }
     val wallet = wallets.firstOrNull { it.id == walletId }
-    val note = stringResource(R.string.shared_pay_note, debt.toUserName)
 
     val typed = input.toDoubleOrNull()
     val amount = when {
@@ -61,20 +67,25 @@ fun PayDebtDialog(
         else -> typed
     }
 
-    val insufficient = wallet != null && amount != null && amount > wallet.balance + CENT_TOLERANCE
+    val insufficient = wallet != null && amount != null && !wallet.canCover(amount)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.shared_pay_title)) },
+        title = { Text(title) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(stringResource(R.string.shared_pay_summary, debt.toUserName, formatMoney(debt.amount)))
-                PaymentOption(R.string.shared_pay_full, selected = payFull, enabled = !isPaying) { payFull = true }
-                PaymentOption(R.string.shared_pay_other, selected = !payFull, enabled = !isPaying) { payFull = false }
+                Text(summary)
+                warning?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                if (allowPartial) {
+                    PaymentOption(R.string.shared_pay_full, selected = payFull, enabled = !isPaying) { payFull = true }
+                    PaymentOption(R.string.shared_pay_other, selected = !payFull, enabled = !isPaying) { payFull = false }
+                }
                 if (!payFull) {
                     OutlinedTextField(
                         value = input,
@@ -150,7 +161,7 @@ internal fun WalletOptions(wallets: List<Wallet>, selectedId: Long?, enabled: Bo
             ) {
                 RadioButton(selected = wallet.id == selectedId, onClick = { onSelected(wallet.id) }, enabled = enabled)
                 Text(wallet.name, modifier = Modifier.weight(1f))
-                Text(formatMoney(wallet.balance), style = MaterialTheme.typography.bodySmall)
+                Text(walletBalanceText(wallet), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
