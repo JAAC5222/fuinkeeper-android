@@ -1,10 +1,19 @@
 package com.example.finance.data.repository
 
+import com.example.finance.data.local.dao.CategoryDao
+import com.example.finance.data.local.dao.TransactionDao
 import com.example.finance.data.remote.FuinKeeperApi
+import com.example.finance.data.remote.SettlementPublicDto
+import com.example.finance.data.sync.SyncManager
 import com.example.finance.data.remote.IncomeCreateDto
 import com.example.finance.data.remote.ExpensePublicDto
 import com.example.finance.data.remote.SettlementCreateDto
+import com.example.finance.domain.model.ExpensePayment
+import com.example.finance.domain.model.ExpensePaymentTag
+import com.example.finance.domain.model.ExpenseShare
 import com.example.finance.domain.model.GroupMonthlyIncome
+import com.example.finance.domain.model.SharedDescription
+import com.example.finance.domain.model.SharedExpenses
 import com.example.finance.domain.model.MemberIncomeShare
 import com.example.finance.domain.model.ReceivedPayment
 import com.example.finance.domain.model.SharedDebt
@@ -18,10 +27,15 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import retrofit2.HttpException
 
 @Singleton
 class SharedExpenseRepositoryImpl @Inject constructor(
-    private val api: FuinKeeperApi
+    private val api: FuinKeeperApi,
+    private val transactionDao: TransactionDao,
+    private val categoryDao: CategoryDao,
+    private val syncManager: SyncManager
 ) : SharedExpenseRepository {
 
     private val rowDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
@@ -213,22 +227,109 @@ class SharedExpenseRepositoryImpl @Inject constructor(
             .sortedByDescending { it.percentage }
     }
 
-    override suspend fun getSharedExpenses(groupId: String): List<SharedExpenseItem> {
-        return api.listExpenses(groupId)
-            .asSequence()
+    override suspend fun getSharedExpenses(groupId: String): SharedExpenses {
+        val expenses = api.listExpenses(groupId)
             .filter { it.is_shared }
             .filter { expense -> expense.resolveModeTag() != "personal" }
             .sortedByDescending { it.created_at ?: it.period }
-            .map { expense ->
-                SharedExpenseItem(
-                    id = expense.id,
-                    payerName = expense.paid_by_user.name,
-                    amount = expense.total_amount,
-                    createdAt = expense.created_at?.toDisplayDate() ?: expense.period,
-                    tag = expense.resolveModeTagDisplay()
+        // Sin pagos la lista se muestra igual.
+        val settlements = try {
+            api.listSettlements(groupId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        return SharedExpenses(
+            items = expenses.map { it.toItem(settlements.orEmpty()) },
+            paymentsAvailable = settlements != null
+        )
+    }
+
+    override suspend fun findOriginalTransaction(groupId: String, expenseId: String): Long? =
+        syncManager.linkTransaction(groupId, expenseId)
+
+    override suspend fun syncChanges(): Boolean = !syncManager.sync().hasErrors
+
+    override suspend fun deleteExpense(groupId: String, expenseId: String) {
+        try {
+            api.deleteExpense(groupId, expenseId)
+        } catch (e: HttpException) {
+            if (e.code() != 404) throw e // 404: ya no existe en el backend.
+        }
+    }
+
+    private suspend fun ExpensePublicDto.toItem(settlements: List<SettlementPublicDto>): SharedExpenseItem {
+        val details = SharedDescription.parse(description)
+        val paymentRef = details.ref ?: id
+        val payments = settlements.filter {
+            it.to_user.id == paid_by_user.id && ExpensePaymentTag.refOf(it.note) == paymentRef
+        }
+        return SharedExpenseItem(
+            id = id,
+            paymentRef = paymentRef,
+            payerId = paid_by_user.id,
+            payerName = paid_by_user.name,
+            amount = total_amount,
+            createdAt = created_at?.toDisplayDate() ?: period,
+            tag = resolveModeTagDisplay(),
+            comment = details.comment,
+            categoryName = details.categoryName ?: localCategoryName(id),
+            shares = splits
+                .filter { it.user.id != paid_by_user.id && it.amount_owed > 0.0 }
+                .map { split ->
+                    ExpenseShare(
+                        userId = split.user.id,
+                        amount = split.amount_owed,
+                        paid = payments.filter { it.from_user.id == split.user.id }.sumOf { it.amount },
+                        isSettled = split.is_settled
+                    )
+                }
+        )
+    }
+
+    /** Para gastos propios subidos sin categoría en la descripción. */
+    private suspend fun localCategoryName(expenseId: String): String? =
+        transactionDao.getBySharedRemoteId(expenseId)?.categoryId
+            ?.let { categoryDao.getCategoryById(it)?.name }
+
+    override suspend fun payExpenseShare(
+        groupId: String,
+        expense: SharedExpenseItem,
+        userId: String
+    ): ExpensePayment? {
+        val share = expense.shares.firstOrNull { it.userId == userId } ?: return null
+
+        suspend fun payments() = api.listSettlements(groupId).filter {
+            it.from_user.id == userId && it.to_user.id == expense.payerId &&
+                ExpensePaymentTag.refOf(it.note) == expense.paymentRef
+        }
+
+        // Se consulta de nuevo para no pagar dos veces.
+        val before = payments()
+        val due = share.copy(paid = before.sumOf { it.amount }).pending
+        if (due == 0.0) return null
+
+        return try {
+            val created = api.createSettlement(
+                groupId,
+                SettlementCreateDto(
+                    from_user_id = userId,
+                    to_user_id = expense.payerId,
+                    amount = due,
+                    note = ExpensePaymentTag.of(expense.paymentRef)
                 )
-            }
-            .toList()
+            )
+            ExpensePayment(created.id, due)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // El backend pudo guardar el pago aunque la respuesta fallara.
+            val knownIds = before.map { it.id }.toSet()
+            val saved = runCatching { payments() }.getOrNull()?.firstOrNull { it.id !in knownIds }
+                ?: throw e
+            ExpensePayment(saved.id, saved.amount)
+        }
     }
 
     private fun ExpensePublicDto.resolveModeTag(): String {

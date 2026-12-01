@@ -23,7 +23,8 @@ data class SettingsUiState(
     val lastSyncAt: Long? = null,
     val isSyncing: Boolean = false,
     val lastSyncResult: SyncResult? = null,
-    val profileName: String? = null
+    val profileName: String? = null,
+    val translateContent: Boolean = true
 )
 
 const val LANG_SYSTEM = "system"
@@ -42,15 +43,17 @@ class SettingsViewModel @Inject constructor(
         prefs.themeMode,
         prefs.lastSyncAt,
         prefs.profileName,
-        _syncState
-    ) { theme, lastSync, profile, extra ->
+        _syncState,
+        prefs.translateContent
+    ) { theme, lastSync, profile, extra, translate ->
         SettingsUiState(
             themeMode = theme,
             language = currentLanguageTag(),
             lastSyncAt = lastSync,
             isSyncing = extra.isSyncing,
             lastSyncResult = extra.result,
-            profileName = profile
+            profileName = profile,
+            translateContent = translate
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
@@ -65,6 +68,10 @@ class SettingsViewModel @Inject constructor(
             else    -> LocaleListCompat.getEmptyLocaleList()
         }
         AppCompatDelegate.setApplicationLocales(localeList)
+    }
+
+    fun setTranslateContent(enabled: Boolean) = viewModelScope.launch {
+        prefs.setTranslateContent(enabled)
     }
 
     fun syncNow() {

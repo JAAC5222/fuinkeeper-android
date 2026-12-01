@@ -29,7 +29,8 @@ interface WalletDao {
     @Delete
     suspend fun deleteWallet(wallet: WalletEntity)
 
-    @Query("UPDATE wallets SET balance = balance + :amount, syncStatus = 'PENDING' WHERE id = :walletId AND syncStatus != 'DELETED'")
+    /** [amount] positivo es dinero que entra: en una tarjeta de crédito reduce la deuda. */
+    @Query("UPDATE wallets SET balance = balance + CASE WHEN type = 'CREDIT' THEN -:amount ELSE :amount END, syncStatus = 'PENDING' WHERE id = :walletId AND syncStatus != 'DELETED'")
     suspend fun addToBalance(walletId: Long, amount: Double)
 
     @Query("UPDATE wallets SET syncStatus = 'PENDING' WHERE id = :walletId AND syncStatus != 'DELETED'")
@@ -39,7 +40,7 @@ interface WalletDao {
     @Query("UPDATE wallets SET syncStatus = 'SYNCED' WHERE id = :walletId AND balance = :pushedBalance AND syncStatus = 'PENDING'")
     suspend fun markSynced(walletId: Long, pushedBalance: Double)
 
-    @Query("SELECT COALESCE(SUM(balance), 0.0) FROM wallets WHERE syncStatus != 'DELETED'")
+    @Query("SELECT COALESCE(SUM(CASE WHEN type = 'CREDIT' THEN -balance ELSE balance END), 0.0) FROM wallets WHERE syncStatus != 'DELETED'")
     fun getTotalBalance(): Flow<Double?>
 
     @Query("DELETE FROM wallets WHERE remoteId IS NOT NULL AND remoteId NOT IN (:remoteIds)")

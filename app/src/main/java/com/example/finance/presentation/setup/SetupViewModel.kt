@@ -341,7 +341,7 @@ class SetupViewModel @Inject constructor(
     private fun defaultWalletSuggestions() = listOf(
         SetupWalletSuggestion("wallet_cash", R.string.setup_option_wallet_cash, type = WalletType.CASH, colorHex = "#4CAF50", iconName = "attach_money", selected = true),
         SetupWalletSuggestion("wallet_debit", R.string.setup_option_wallet_debit, type = WalletType.CARD, colorHex = "#3F51B5", iconName = "account_balance", selected = false),
-        SetupWalletSuggestion("wallet_credit", R.string.setup_option_wallet_credit, type = WalletType.CARD, colorHex = "#673AB7", iconName = "credit_card", selected = false)
+        SetupWalletSuggestion("wallet_credit", R.string.setup_option_wallet_credit, type = WalletType.CREDIT, colorHex = "#673AB7", iconName = "credit_card", selected = false)
     )
 }
 

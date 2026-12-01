@@ -31,6 +31,8 @@ class AppPreferences @Inject constructor(
         val KEY_LAST_INCOME_READY_ANNOUNCEMENT = stringPreferencesKey("last_income_ready_announcement")
         val KEY_PROFILE_NAME = stringPreferencesKey("profile_name")
         val KEY_HANDLED_SETTLEMENTS = stringSetPreferencesKey("handled_settlements")
+        val KEY_SHARED_CREATE_ATTEMPTS = stringSetPreferencesKey("shared_create_attempts")
+        val KEY_TRANSLATE_CONTENT = booleanPreferencesKey("translate_content")
         const val THEME_DARK   = "dark"
         const val THEME_LIGHT  = "light"
         const val THEME_SYSTEM = "system"
@@ -39,6 +41,27 @@ class AppPreferences @Inject constructor(
     /** "dark" | "light" | "system" – defaults to "dark" */
     val themeMode: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_THEME] ?: THEME_DARK
+    }
+
+    val sharedCreateAttempts: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[KEY_SHARED_CREATE_ATTEMPTS].orEmpty()
+    }
+
+    suspend fun addSharedCreateAttempt(attempt: String) {
+        dataStore.edit { it[KEY_SHARED_CREATE_ATTEMPTS] = it[KEY_SHARED_CREATE_ATTEMPTS].orEmpty() + attempt }
+    }
+
+    suspend fun removeSharedCreateAttempt(attempt: String) {
+        dataStore.edit { it[KEY_SHARED_CREATE_ATTEMPTS] = it[KEY_SHARED_CREATE_ATTEMPTS].orEmpty() - attempt }
+    }
+
+    /** Traducir comentarios y categorías al idioma de la app. */
+    val translateContent: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_TRANSLATE_CONTENT] ?: true
+    }
+
+    suspend fun setTranslateContent(enabled: Boolean) {
+        dataStore.edit { it[KEY_TRANSLATE_CONTENT] = enabled }
     }
 
     val setupComplete: Flow<Boolean> = dataStore.data.map { prefs ->

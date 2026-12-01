@@ -343,4 +343,39 @@
     <string name="shared_monthly_income_edit">Edit my income (%1$s)</string>
     <string name="transfer_row_title">Transfer: %1$s → %2$s</string>
     <string name="msg_transfer_registered">Transfer registered</string>
+    <string name="wallet_credit_debt">Debt: %1$s</string>
+    <string name="wallets_current_debt">Current debt</string>
+    <string name="wallets_is_credit_card">Credit card</string>
+    <string name="wallets_credit_card_help">Expenses increase the debt, money sent to the card reduces it, and the debt is subtracted from the total balance.</string>
+    <string name="setup_wallet_type_credit">Credit</string>
+    <string name="shared_expense_row_comment">Comment: %1$s</string>
+    <string name="shared_expense_row_category">Category: %1$s</string>
+    <string name="shared_expense_no_comment">No comment</string>
+    <string name="shared_expense_no_category">Uncategorized</string>
+    <string name="shared_expense_paid">Paid</string>
+    <string name="shared_expense_pay_title">Pay transaction</string>
+    <string name="shared_expense_pay_summary">You will pay %1$s your share of this expense: %2$s</string>
+    <string name="shared_expense_pay_over_net">Your net balance owed to %1$s is %2$s. Paying more will leave a balance in your favor.</string>
+    <string name="shared_expense_pay_note">Payment to %1$s: %2$s</string>
+    <string name="shared_expense_awaiting">You paid this expense; the other person has not paid their share here yet.</string>
+    <string name="shared_expense_nothing_due">You have nothing to pay on this transaction.</string>
+    <string name="shared_expense_payments_unavailable">Could not load payments, so transactions cannot be paid individually right now.</string>
+    <string name="shared_expense_delete_title">Delete shared expense</string>
+    <string name="shared_expense_delete_summary">%1$s · %2$s · %3$s</string>
+    <string name="shared_expense_delete_unlinked">It will be removed from the shared balance. Your transactions and wallets do not change.</string>
+    <string name="shared_expense_delete_has_payments">This expense has payments. They will remain recorded and still count in the balance.</string>
+    <string name="shared_expense_delete_error">Could not delete the expense. Try again.</string>
+    <string name="shared_expense_deleted">Shared expense deleted.</string>
+    <string name="shared_expense_menu_edit">Edit</string>
+    <string name="shared_expense_sync_pending">Saved on this device. The shared balance will update after syncing.</string>
+    <string name="shared_expense_not_payer">Only the person who paid can edit or delete this expense.</string>
+    <string name="shared_expense_no_original">This expense has no original transaction on this device, so it can only be deleted.</string>
+    <string name="shared_expense_change_failed">Could not apply the change. Try again.</string>
+    <string name="translation_show_original">Show original</string>
+    <string name="translation_translate_with_google">Translate with Google</string>
+    <string name="settings_translate_content">Translate with Google</string>
+    <string name="settings_translate_content_help">Google Translate powers the translation of comments and categories, on this device. Language models (about 30 MB) are downloaded over Wi-Fi. Your saved text is not changed.</string>
+    <string name="settings_translation_service_link">About Google Cloud Translation</string>
+    <string name="translation_disclaimer" translatable="false">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</string>
+    <string name="translation_service_url" translatable="false">https://cloud.google.com/translate</string>
 </resources>

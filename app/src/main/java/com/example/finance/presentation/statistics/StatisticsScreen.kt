@@ -1,5 +1,6 @@
 package com.example.finance.presentation.statistics
 
+import com.example.finance.presentation.components.TranslatedContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -280,7 +281,9 @@ fun StatisticsScreen(
                                                 .clip(CircleShape)
                                                 .background(safeParseColor(item.color))
                                         )
-                                        Text(item.name, style = MaterialTheme.typography.titleSmall)
+                                        TranslatedContent(listOf(item.name)) { (name) ->
+                                            Text(name, style = MaterialTheme.typography.titleSmall)
+                                        }
                                     }
                                     Text(
                                         formatMoney(item.amount),

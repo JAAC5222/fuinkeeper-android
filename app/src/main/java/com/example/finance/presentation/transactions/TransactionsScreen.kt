@@ -243,7 +243,12 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun DeleteTransactionsDialog(count: Int, onDismiss: () -> Unit, onConfirm: (revertBalance: Boolean) -> Unit) {
+internal fun DeleteTransactionsDialog(
+    count: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (revertBalance: Boolean) -> Unit,
+    warning: String? = null
+) {
     var revertBalance by remember { mutableStateOf(true) }
 
     AlertDialog(
@@ -252,6 +257,7 @@ private fun DeleteTransactionsDialog(count: Int, onDismiss: () -> Unit, onConfir
         text = {
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.transactions_delete_message, count))
+                warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { revertBalance = !revertBalance },
                     verticalAlignment = Alignment.CenterVertically
@@ -277,7 +283,7 @@ private fun DeleteTransactionsDialog(count: Int, onDismiss: () -> Unit, onConfir
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTransactionSheet(
+internal fun AddTransactionSheet(
     wallets: List<Wallet>,
     expenseCategories: List<Category>,
     incomeCategories: List<Category>,

@@ -1,5 +1,8 @@
 package com.example.finance
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.finance.domain.translation.ContentTranslator
+import com.example.finance.presentation.components.LocalContentTranslator
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +24,8 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var syncScheduler: SyncScheduler
 
+    @Inject lateinit var contentTranslator: ContentTranslator
+
     /** Sincroniza al entrar a la app, también al volver desde segundo plano. */
     override fun onStart() {
         super.onStart()
@@ -39,16 +44,21 @@ class MainActivity : AppCompatActivity() {
                 AppPreferences.THEME_SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
                 else                        -> true   // THEME_DARK (default)
             }
+            val translate = appPreferences.translateContent.collectAsState(initial = false)
             FinanceTheme(darkTheme = isDark) {
-                when {
-                    // First check: User must be logged in
-                    jwtToken.value.isNullOrBlank() -> {
-                        LoginScreen(onAuthCompleted = {})
+                CompositionLocalProvider(
+                    LocalContentTranslator provides contentTranslator.takeIf { translate.value }
+                ) {
+                    when {
+                        // First check: User must be logged in
+                        jwtToken.value.isNullOrBlank() -> {
+                            LoginScreen(onAuthCompleted = {})
+                        }
+                        // Second check: After login, if setup is not complete, show setup only for new users
+                        !setupComplete.value -> SetupScreenV2()
+                        // Finally: User is logged in and setup is complete, go to main app
+                        else -> MainNavigation()
                     }
-                    // Second check: After login, if setup is not complete, show setup only for new users
-                    !setupComplete.value -> SetupScreenV2()
-                    // Finally: User is logged in and setup is complete, go to main app
-                    else -> MainNavigation()
                 }
             }
         }

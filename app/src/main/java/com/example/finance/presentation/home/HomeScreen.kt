@@ -1,5 +1,6 @@
 package com.example.finance.presentation.home
 
+import com.example.finance.presentation.components.TranslatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import com.example.finance.R
 import com.example.finance.domain.model.ExpenseMode
 import com.example.finance.domain.model.Transaction
 import com.example.finance.domain.model.Wallet
+import com.example.finance.presentation.components.walletBalanceText
 import com.example.finance.presentation.components.AnimatedAmountText
 import com.example.finance.presentation.components.AnimatedProgressBar
 import com.example.finance.presentation.components.GradientHeroCard
@@ -305,7 +307,7 @@ private fun WalletsOverview(wallets: List<Wallet>) {
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        formatMoney(wallet.balance),
+                        walletBalanceText(wallet),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -500,23 +502,25 @@ fun TransactionRow(transaction: Transaction, modifier: Modifier = Modifier) {
     ModernCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             val isTransfer = transaction.type.name == "TRANSFER"
-            Text(
-                if (isTransfer) {
-                    stringResource(
-                        R.string.transfer_row_title,
-                        transaction.walletName,
-                        transaction.toWalletName
-                    )
-                } else {
-                    transaction.categoryName.ifBlank { transaction.type.name }
-                },
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                cleanNote.ifBlank { noNote },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            TranslatedContent(listOf(transaction.categoryName, cleanNote)) { (category, note) ->
+                Text(
+                    if (isTransfer) {
+                        stringResource(
+                            R.string.transfer_row_title,
+                            transaction.walletName,
+                            transaction.toWalletName
+                        )
+                    } else {
+                        category.ifBlank { transaction.type.name }
+                    },
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    note.ifBlank { noNote },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(

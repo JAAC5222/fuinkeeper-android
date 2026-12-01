@@ -150,7 +150,7 @@ class HomeViewModel @Inject constructor(
             return@launch
         }
 
-        if (amount > wallet.balance) {
+        if (!wallet.canCover(amount)) {
             _uiEvent.send(context.getString(R.string.err_insufficient_balance, formatMoney(wallet.balance)))
             return@launch
         }
@@ -188,7 +188,7 @@ class HomeViewModel @Inject constructor(
             _uiEvent.send(context.getString(R.string.transactions_select_destination))
             return@launch
         }
-        if (amount > source.balance + 0.005) {
+        if (!source.canCover(amount)) {
             _uiEvent.send(context.getString(R.string.err_insufficient_balance, formatMoney(source.balance)))
             return@launch
         }

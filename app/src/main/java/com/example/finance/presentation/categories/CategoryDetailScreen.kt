@@ -1,5 +1,6 @@
 package com.example.finance.presentation.categories
 
+import com.example.finance.presentation.components.TranslatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -166,11 +167,13 @@ fun CategoryDetailScreen(
                                     )
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        category.name,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = Color.White
-                                    )
+                                    TranslatedContent(listOf(category.name), onDarkBackground = true) { (name) ->
+                                        Text(
+                                            name,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = Color.White
+                                        )
+                                    }
                                     Text(
                                         text = stringResource(R.string.categories_budget_fmt, formatMoney(category.budgetLimit)),
                                         style = MaterialTheme.typography.bodyMedium,

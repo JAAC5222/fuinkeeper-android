@@ -28,6 +28,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE remoteId = :remoteId")
     suspend fun getByRemoteId(remoteId: String): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE sharedRemoteId = :sharedRemoteId LIMIT 1")
+    suspend fun getBySharedRemoteId(sharedRemoteId: String): TransactionEntity?
+
     @Query("SELECT * FROM transactions WHERE syncStatus != 'SYNCED'")
     suspend fun getPending(): List<TransactionEntity>
 

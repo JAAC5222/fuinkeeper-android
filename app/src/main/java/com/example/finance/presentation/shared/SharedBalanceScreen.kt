@@ -1,6 +1,11 @@
 package com.example.finance.presentation.shared
 
+import com.example.finance.presentation.components.TranslatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,8 +18,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
@@ -26,12 +38,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -42,6 +60,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.finance.R
 import com.example.finance.domain.model.MemberIncomeShare
+import com.example.finance.domain.model.SharedDebt
 import com.example.finance.domain.model.SharedExpenseItem
 import com.example.finance.presentation.components.AnimatedAmountText
 import com.example.finance.presentation.components.AnimatedProgressBar
@@ -50,6 +69,8 @@ import com.example.finance.presentation.components.ModernCard
 import com.example.finance.presentation.components.StaggeredItem
 import com.example.finance.presentation.theme.FinTheme
 import com.example.finance.presentation.theme.MoneyDisplay
+import com.example.finance.presentation.transactions.AddTransactionSheet
+import com.example.finance.presentation.transactions.DeleteTransactionsDialog
 import com.example.finance.util.formatMoney
 import kotlinx.coroutines.launch
 import java.time.YearMonth
@@ -95,6 +116,98 @@ fun SharedBalanceScreen(viewModel: SharedBalanceViewModel = hiltViewModel()) {
             onDismiss = viewModel::cancelPayment,
             onConfirm = viewModel::payDebt
         )
+    }
+
+    state.expenseBeingPaid?.let { expense ->
+        val pending = expense.pendingFor(state.currentUserId)
+        val netOwed = state.debtsToPay.firstOrNull { it.toUserId == expense.payerId }?.amount ?: 0.0
+        PayDebtDialog(
+            debt = SharedDebt(
+                fromUserId = state.currentUserId.orEmpty(),
+                fromUserName = "",
+                toUserId = expense.payerId,
+                toUserName = expense.payerName,
+                amount = pending
+            ),
+            wallets = state.wallets,
+            isPaying = state.isPaying,
+            failed = state.paymentFailed,
+            onDismiss = viewModel::cancelExpensePayment,
+            onConfirm = { _, walletId, note -> viewModel.payExpense(walletId, note) },
+            title = stringResource(R.string.shared_expense_pay_title),
+            summary = stringResource(R.string.shared_expense_pay_summary, expense.payerName, formatMoney(pending)),
+            note = stringResource(
+                R.string.shared_expense_pay_note,
+                expense.payerName,
+                expense.comment.ifBlank { expense.categoryName ?: expense.createdAt }
+            ),
+            allowPartial = false,
+            warning = if (pending > netOwed + 0.005) {
+                stringResource(R.string.shared_expense_pay_over_net, expense.payerName, formatMoney(netOwed))
+            } else {
+                null
+            }
+        )
+    }
+
+    state.expenseBeingDeleted?.let { expense ->
+        DeleteExpenseDialog(
+            expense = expense,
+            isDeleting = state.isDeleting,
+            failed = state.deleteFailed,
+            onDismiss = viewModel::cancelDeletingExpense,
+            onConfirm = viewModel::deleteExpense
+        )
+    }
+
+    state.editingTransaction?.let { editing ->
+        AddTransactionSheet(
+            wallets = state.wallets,
+            expenseCategories = state.expenseCategories,
+            incomeCategories = state.incomeCategories,
+            onDismiss = viewModel::cancelTransactionChange,
+            title = stringResource(R.string.transactions_edit),
+            initialTransaction = editing,
+            onConfirm = { walletId, categoryId, amount, type, note, expenseMode, _ ->
+                viewModel.saveTransaction(walletId, categoryId, amount, type, note, expenseMode)
+            }
+        )
+    }
+
+    if (state.deletingTransaction != null) {
+        DeleteTransactionsDialog(
+            count = 1,
+            onDismiss = viewModel::cancelTransactionChange,
+            onConfirm = viewModel::deleteOriginalTransaction,
+            warning = if (state.deletingHasPayments) {
+                stringResource(R.string.shared_expense_delete_has_payments)
+            } else {
+                null
+            }
+        )
+    }
+
+    val noticeMessage = state.expenseNotice?.let { notice ->
+        stringResource(
+            when (notice) {
+                ExpenseNotice.AWAITING_PAYMENT -> R.string.shared_expense_awaiting
+                ExpenseNotice.NOTHING_DUE -> R.string.shared_expense_nothing_due
+                ExpenseNotice.PAYMENTS_UNAVAILABLE -> R.string.shared_expense_payments_unavailable
+                ExpenseNotice.DELETED -> R.string.shared_expense_deleted
+                ExpenseNotice.UPDATED -> R.string.msg_transaction_updated
+                ExpenseNotice.SYNC_PENDING -> R.string.shared_expense_sync_pending
+                ExpenseNotice.NOT_PAYER -> R.string.shared_expense_not_payer
+                ExpenseNotice.NO_ORIGINAL -> R.string.shared_expense_no_original
+                ExpenseNotice.CHANGE_FAILED -> R.string.shared_expense_change_failed
+                ExpenseNotice.INVALID_AMOUNT -> R.string.err_amount_positive
+            }
+        )
+    }
+    LaunchedEffect(noticeMessage) {
+        if (noticeMessage != null) {
+            viewModel.onExpenseNoticeShown()
+            scope.launch { snackbarHostState.showSnackbar(noticeMessage) }
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -236,7 +349,7 @@ fun SharedBalanceScreen(viewModel: SharedBalanceViewModel = hiltViewModel()) {
                 }
             }
 
-            if (state.isLoading) {
+            if (state.isLoading || state.isApplyingChange) {
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -268,9 +381,27 @@ fun SharedBalanceScreen(viewModel: SharedBalanceViewModel = hiltViewModel()) {
                 }
             }
 
+            if (!state.paymentsAvailable && state.sharedExpenses.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.shared_expense_payments_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
             itemsIndexed(state.sharedExpenses, key = { _, e -> e.id }) { index, expense ->
                 StaggeredItem(index = 5 + index, modifier = Modifier.animateItem()) {
-                    SharedExpenseRow(expense)
+                    SharedExpenseRow(
+                        expense = expense,
+                        dimmed = state.paymentsAvailable && expense.isPaidFor(state.currentUserId) &&
+                            expense.id !in state.revealedExpenseIds,
+                        onClick = { viewModel.onExpenseTapped(expense) },
+                        canModify = expense.payerId == state.currentUserId,
+                        onEdit = { viewModel.editExpense(expense) },
+                        onDelete = { viewModel.startDeletingExpense(expense) }
+                    )
                 }
             }
 
@@ -404,8 +535,75 @@ private fun formatPeriod(period: String): String = runCatching {
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
 }.getOrDefault(period)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SharedExpenseRow(expense: SharedExpenseItem) {
+private fun SharedExpenseRow(
+    expense: SharedExpenseItem,
+    dimmed: Boolean,
+    onClick: () -> Unit,
+    canModify: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .combinedClickable(
+                onClick = onClick,
+                // En gastos de otra persona se explica por qué no se pueden cambiar.
+                onLongClick = { if (canModify) showMenu = true else onEdit() }
+            )
+    ) {
+        // El filtro de pagada no debe cubrir el distintivo: debajo va el original.
+        SharedExpenseCard(expense, translate = !dimmed)
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.shared_expense_menu_edit)) },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onEdit()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = {
+                    showMenu = false
+                    onDelete()
+                }
+            )
+        }
+        if (dimmed) {
+            val paidLabel = stringResource(R.string.shared_expense_paid)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .semantics { contentDescription = paidLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(Color.White, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✔️", style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharedExpenseCard(expense: SharedExpenseItem, translate: Boolean) {
     ModernCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -423,6 +621,26 @@ private fun SharedExpenseRow(expense: SharedExpenseItem) {
                     text = stringResource(R.string.shared_expense_row_amount, formatMoney(expense.amount)),
                     style = MaterialTheme.typography.titleSmall,
                     color = FinTheme.colors.expense
+                )
+            }
+            TranslatedContent(
+                texts = listOf(expense.comment, expense.categoryName.orEmpty()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                enabled = translate
+            ) { (comment, category) ->
+                Text(
+                    text = stringResource(
+                        R.string.shared_expense_row_comment,
+                        comment.ifBlank { stringResource(R.string.shared_expense_no_comment) }
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = stringResource(
+                        R.string.shared_expense_row_category,
+                        category.ifBlank { stringResource(R.string.shared_expense_no_category) }
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
             Text(
