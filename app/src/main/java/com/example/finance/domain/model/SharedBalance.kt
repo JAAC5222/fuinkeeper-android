@@ -46,6 +46,18 @@ data class SharedExpenseItem(
     fun pendingFor(userId: String?): Double =
         shares.firstOrNull { it.userId == userId }?.pending ?: 0.0
 
+    /** Cuánto de su parte lleva pagado [userId] (0 a 1); para los demás, el avance de todas las partes. */
+    fun progressFor(userId: String?): Float {
+        val relevant = shares.filter { it.userId == userId }.ifEmpty { shares }
+        val total = relevant.sumOf { it.amount }
+        if (total <= 0.0) return 0f
+        val pending = relevant.sumOf { it.pending }
+        return ((total - pending) / total).toFloat().coerceIn(0f, 1f)
+    }
+
+    /** Parte de [userId] en este gasto, o 0. */
+    fun owedBy(userId: String?): Double = shares.firstOrNull { it.userId == userId }?.amount ?: 0.0
+
     /** Para quien debe, si ya pagó su parte; para los demás, si ya pagaron todos. */
     fun isPaidFor(userId: String?): Boolean {
         val relevant = shares.filter { it.userId == userId }.ifEmpty { shares }

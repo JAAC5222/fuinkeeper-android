@@ -336,6 +336,8 @@
     <string name="received_payment_error">Could not save. Try again.</string>
     <string name="expense_date">Date</string>
     <string name="expense_today">today</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
     <string name="expense_pick_date">Pick a date</string>
     <string name="expense_note_hint">Type a comment</string>
     <string name="action_done">Done</string>
@@ -355,6 +357,7 @@
     <string name="shared_expense_paid">Paid</string>
     <string name="shared_expense_pay_title">Pay transaction</string>
     <string name="shared_expense_pay_summary">You will pay %1$s your share of this expense: %2$s</string>
+    <string name="shared_expense_pay_summary_partial">Paying %1$s what is left of your share of this expense: %2$s (already paid %3$s of %4$s)</string>
     <string name="shared_expense_pay_over_net">Your net balance owed to %1$s is %2$s. Paying more will leave a balance in your favor.</string>
     <string name="shared_expense_pay_note">Payment to %1$s: %2$s</string>
     <string name="shared_expense_awaiting">You paid this expense; the other person has not paid their share here yet.</string>
@@ -378,4 +381,21 @@
     <string name="settings_translation_service_link">About Google Cloud Translation</string>
     <string name="translation_disclaimer" translatable="false">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</string>
     <string name="translation_service_url" translatable="false">https://cloud.google.com/translate</string>
+    <string name="wallets_new_account">New account</string>
+    <string name="wallets_enter_title">Enter the title</string>
+    <string name="wallets_decoration">Decoration</string>
+    <string name="action_create">Create</string>
+    <string name="register_delete_expense_category">Delete expense category</string>
+    <string name="register_delete_expense_category_message">Delete \'%1$s\'? Its transactions are kept, but they will no longer have a category.</string>
+    <string name="transactions_filter_account">Account</string>
+    <string name="transactions_filter_category">Category</string>
+    <string name="transactions_filter_income_source">Income source</string>
+    <string name="transactions_filter_period">Period</string>
+    <string name="transactions_period_this_month">This month</string>
+    <string name="transactions_period_last_month">Last month</string>
+    <string name="transactions_period_last_30_days">Last 30 days</string>
+    <string name="transactions_period_this_year">This year</string>
+    <string name="transactions_clear_filters">Clear filters</string>
+    <string name="stats_last_months">Last 6 months</string>
+    <string name="stats_cumulative_spending">Spending through the month</string>
 </resources>

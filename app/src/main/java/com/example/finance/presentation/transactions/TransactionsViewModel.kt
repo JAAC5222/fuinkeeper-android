@@ -1,6 +1,7 @@
 ﻿package com.example.finance.presentation.transactions
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.finance.R
@@ -19,6 +20,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import javax.inject.Inject
 
 sealed class TransactionFilter {
@@ -28,13 +30,77 @@ sealed class TransactionFilter {
     object Transfer : TransactionFilter()
 }
 
+/** Rangos de fechas predefinidos para el filtro de periodo. */
+enum class TransactionPeriod(@StringRes val label: Int) {
+    ALL(R.string.transactions_filter_all),
+    THIS_MONTH(R.string.transactions_period_this_month),
+    LAST_MONTH(R.string.transactions_period_last_month),
+    LAST_30_DAYS(R.string.transactions_period_last_30_days),
+    THIS_YEAR(R.string.transactions_period_this_year);
+
+    /** Rango [inicio, fin) en milisegundos, o null si no limita. */
+    fun range(now: Long = System.currentTimeMillis()): LongRange? {
+        fun startOfMonth(offset: Int) = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.MONTH, offset)
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        return when (this) {
+            ALL -> null
+            THIS_MONTH -> startOfMonth(0)..Long.MAX_VALUE
+            LAST_MONTH -> startOfMonth(-1) until startOfMonth(0)
+            LAST_30_DAYS -> (now - 30L * 24 * 60 * 60 * 1000)..Long.MAX_VALUE
+            THIS_YEAR -> Calendar.getInstance().apply {
+                timeInMillis = now
+                set(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis..Long.MAX_VALUE
+        }
+    }
+}
+
+/** Criterios para filtrar el historial; todos se combinan con "y". */
+data class TransactionCriteria(
+    val type: TransactionFilter = TransactionFilter.All,
+    val query: String = "",
+    val walletId: Long? = null,
+    val categoryId: Long? = null,
+    val incomeSourceId: Long? = null,
+    val period: TransactionPeriod = TransactionPeriod.ALL
+) {
+    /** Hay algo más que la búsqueda de texto aplicado. */
+    val hasFilters: Boolean
+        get() = walletId != null || categoryId != null || incomeSourceId != null || period != TransactionPeriod.ALL
+    val isActive: Boolean get() = hasFilters || query.isNotBlank() || type != TransactionFilter.All
+
+    fun matches(tx: Transaction, now: Long = System.currentTimeMillis()): Boolean {
+        val typeOk = when (type) {
+            TransactionFilter.All -> true
+            TransactionFilter.Income -> tx.type == TransactionType.INCOME
+            TransactionFilter.Expense -> tx.type == TransactionType.EXPENSE
+            TransactionFilter.Transfer -> tx.type == TransactionType.TRANSFER
+        }
+        val text = query.trim()
+        return typeOk &&
+            (text.isEmpty() ||
+                tx.note.contains(text, ignoreCase = true) ||
+                tx.categoryName.contains(text, ignoreCase = true) ||
+                tx.walletName.contains(text, ignoreCase = true) ||
+                tx.toWalletName.contains(text, ignoreCase = true)) &&
+            (walletId == null || tx.walletId == walletId || tx.toWalletId == walletId) &&
+            (categoryId == null || tx.categoryId == categoryId) &&
+            (incomeSourceId == null || tx.categoryId == incomeSourceId) &&
+            (period.range(now)?.contains(tx.date) ?: true)
+    }
+}
+
 data class TransactionsUiState(
     val transactions: List<Transaction> = emptyList(),
     val wallets: List<Wallet> = emptyList(),
     val expenseCategories: List<Category> = emptyList(),
     val incomeCategories: List<Category> = emptyList(),
-    val filter: TransactionFilter = TransactionFilter.All,
-    val searchQuery: String = "",
+    val criteria: TransactionCriteria = TransactionCriteria(),
     val showAddSheet: Boolean = false,
     val editingTransaction: Transaction? = null,
     val isLoading: Boolean = true
@@ -48,8 +114,7 @@ class TransactionsViewModel @Inject constructor(
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
-    private val _filter = MutableStateFlow<TransactionFilter>(TransactionFilter.All)
-    private val _searchQuery = MutableStateFlow("")
+    private val _criteria = MutableStateFlow(TransactionCriteria())
     private val _showAddSheet = MutableStateFlow(false)
     private val _editingTransaction = MutableStateFlow<Transaction?>(null)
     private val _uiEvent = Channel<String>(Channel.BUFFERED)
@@ -61,33 +126,19 @@ class TransactionsViewModel @Inject constructor(
         walletRepo.getAllWallets(),
         categoryRepo.getCategoriesByType(CategoryType.EXPENSE),
         categoryRepo.getCategoriesByType(CategoryType.INCOME),
-        combine(_filter, _searchQuery, _showAddSheet, _editingTransaction) { filter, query, showSheet, editingTx ->
-            Quadruple(filter, query, showSheet, editingTx)
+        combine(_criteria, _showAddSheet, _editingTransaction) { criteria, showSheet, editingTx ->
+            Triple(criteria, showSheet, editingTx)
         }
-    ) { transactions, wallets, expCats, incCats, (filter, query, showSheet, editingTx) ->
-        val filtered = transactions
-            .filter { tx ->
-                when (filter) {
-                    TransactionFilter.All -> true
-                    TransactionFilter.Income -> tx.type == TransactionType.INCOME
-                    TransactionFilter.Expense -> tx.type == TransactionType.EXPENSE
-                    TransactionFilter.Transfer -> tx.type == TransactionType.TRANSFER
-                }
-            }
-            .filter { tx ->
-                query.isBlank() ||
-                    tx.note.contains(query, ignoreCase = true) ||
-                    tx.categoryName.contains(query, ignoreCase = true) ||
-                    tx.walletName.contains(query, ignoreCase = true)
-            }
+    ) { transactions, wallets, expCats, incCats, (criteria, showSheet, editingTx) ->
+        val now = System.currentTimeMillis()
+        val filtered = transactions.filter { criteria.matches(it, now) }
 
         TransactionsUiState(
             transactions = filtered,
             wallets = wallets,
             expenseCategories = expCats,
             incomeCategories = incCats,
-            filter = filter,
-            searchQuery = query,
+            criteria = criteria,
             showAddSheet = showSheet,
             editingTransaction = editingTx,
             isLoading = false
@@ -98,13 +149,20 @@ class TransactionsViewModel @Inject constructor(
         initialValue = TransactionsUiState()
     )
 
-    fun setFilter(filter: TransactionFilter) {
-        _filter.value = filter
-    }
+    fun setFilter(filter: TransactionFilter) = _criteria.update { it.copy(type = filter) }
 
-    fun setSearch(query: String) {
-        _searchQuery.value = query
-    }
+    fun setSearch(query: String) = _criteria.update { it.copy(query = query) }
+
+    fun setWallet(id: Long?) = _criteria.update { it.copy(walletId = id) }
+
+    fun setCategory(id: Long?) = _criteria.update { it.copy(categoryId = id) }
+
+    fun setIncomeSource(id: Long?) = _criteria.update { it.copy(incomeSourceId = id) }
+
+    fun setPeriod(period: TransactionPeriod) = _criteria.update { it.copy(period = period) }
+
+    /** Quita los filtros desplegables y la búsqueda. */
+    fun clearFilters() = _criteria.update { TransactionCriteria(type = it.type) }
 
     fun showAddSheet() {
         _showAddSheet.value = true
@@ -183,7 +241,8 @@ class TransactionsViewModel @Inject constructor(
         type: TransactionType,
         note: String,
         expenseMode: ExpenseMode = ExpenseMode.PERSONAL,
-        toWalletId: Long? = null
+        toWalletId: Long? = null,
+        date: Long = original.date
     ) = viewModelScope.launch {
         if (amount <= 0) {
             _uiEvent.send(context.getString(R.string.err_amount_positive))
@@ -208,6 +267,7 @@ class TransactionsViewModel @Inject constructor(
                 categoryId = if (type == TransactionType.TRANSFER) null else categoryId,
                 amount = amount,
                 type = type,
+                date = date,
                 // La marca del pago de deuda se conserva para no volver a pedir su billetera.
                 note = settlementId?.let { SettlementTag.apply(it, editedNote) } ?: editedNote
             )
@@ -216,10 +276,3 @@ class TransactionsViewModel @Inject constructor(
         _uiEvent.send(context.getString(R.string.msg_transaction_updated))
     }
 }
-
-private data class Quadruple<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)

@@ -62,6 +62,8 @@ import com.example.finance.presentation.components.ModernCard
 import com.example.finance.presentation.components.StaggeredItem
 import com.example.finance.presentation.components.bouncyClickable
 import com.example.finance.presentation.home.TransactionRow
+import com.example.finance.presentation.register.CategoryDeletion
+import com.example.finance.presentation.register.CategorySheet
 import com.example.finance.util.categoryColors
 import com.example.finance.util.categoryExpenseIcons
 import com.example.finance.util.iconForName
@@ -82,22 +84,9 @@ fun CategoryDetailScreen(
     var showDeleteMovementConfirm by remember { mutableStateOf(false) }
     var editMovementAmount by remember { mutableStateOf("") }
     var editMovementNote by remember { mutableStateOf("") }
-    var editName by remember { mutableStateOf("") }
-    var editBudget by remember { mutableStateOf("") }
-    var editIcon by remember { mutableStateOf(categoryExpenseIcons.first()) }
-    var editColor by remember { mutableStateOf(categoryColors.first()) }
 
     LaunchedEffect(Unit) {
         viewModel.uiEvent.collectLatest { snackbarHostState.showSnackbar(it) }
-    }
-
-    LaunchedEffect(state.category?.id) {
-        state.category?.let { cat ->
-            editName = cat.name
-            editBudget = if (cat.budgetLimit > 0) cat.budgetLimit.toString() else ""
-            editIcon = cat.iconName
-            editColor = cat.colorHex
-        }
     }
 
     Scaffold(
@@ -299,99 +288,33 @@ fun CategoryDetailScreen(
         )
     }
 
-    if (showEditDialog && state.category != null) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(stringResource(R.string.categories_edit_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = editName,
-                        onValueChange = { editName = it },
-                        label = { Text(stringResource(R.string.categories_name_label)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = editBudget,
-                        onValueChange = { editBudget = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(stringResource(R.string.categories_monthly_budget)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Text(stringResource(R.string.label_icon), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(categoryExpenseIcons) { iconName ->
-                            val selected = editIcon == iconName
-                            Card(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clickable { editIcon = iconName },
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                shape = CircleShape
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = iconForName(iconName),
-                                        contentDescription = null,
-                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Text(stringResource(R.string.label_color), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(categoryColors) { hex ->
-                            val selected = editColor == hex
-                            val parsed = try { Color(android.graphics.Color.parseColor(hex)) } catch (_: Exception) { MaterialTheme.colorScheme.primary }
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent)
-                                    .padding(2.dp)
-                                    .clip(CircleShape)
-                                    .background(parsed)
-                                    .clickable { editColor = hex },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selected) {
-                                    Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                    }
+    state.category?.takeIf { showEditDialog }?.let { category ->
+        CategorySheet(
+            title = R.string.categories_edit_title,
+            nameLabel = R.string.categories_name_label,
+            icons = categoryExpenseIcons,
+            colors = categoryColors,
+            defaultColor = categoryColors.first(),
+            showBudget = true,
+            category = category,
+            onDismiss = { showEditDialog = false },
+            deletion = CategoryDeletion(
+                title = R.string.register_delete_expense_category,
+                message = stringResource(R.string.register_delete_expense_category_message, category.name),
+                onConfirm = {
+                    viewModel.deleteCategory()
+                    showEditDialog = false
+                    onNavigateBack()
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.updateCategory(
-                            name = editName,
-                            colorHex = editColor,
-                            iconName = editIcon,
-                            budgetLimit = editBudget.toDoubleOrNull() ?: 0.0
-                        )
-                        showEditDialog = false
-                    },
-                    enabled = editName.isNotBlank()
-                ) {
-                    Text(stringResource(R.string.action_save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+            ),
+            onSave = { name, budgetLimit, colorHex, iconName ->
+                viewModel.updateCategory(
+                    name = name,
+                    colorHex = colorHex,
+                    iconName = iconName,
+                    budgetLimit = budgetLimit
+                )
+                showEditDialog = false
             }
         )
     }

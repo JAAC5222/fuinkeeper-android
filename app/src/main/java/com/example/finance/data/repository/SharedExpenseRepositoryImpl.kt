@@ -15,7 +15,9 @@ import com.example.finance.domain.model.GroupMonthlyIncome
 import com.example.finance.domain.model.SharedDescription
 import com.example.finance.domain.model.SharedExpenses
 import com.example.finance.domain.model.MemberIncomeShare
+import com.example.finance.domain.model.PaymentRecord
 import com.example.finance.domain.model.ReceivedPayment
+import com.example.finance.domain.model.SharedPaymentAllocator
 import com.example.finance.domain.model.SharedDebt
 import com.example.finance.domain.model.SharedExpenseItem
 import com.example.finance.domain.model.SharedExpenseSummary
@@ -240,8 +242,17 @@ class SharedExpenseRepositoryImpl @Inject constructor(
         } catch (_: Exception) {
             null
         }
+        val items = expenses.map { it.toItem(settlements.orEmpty()) }
         return SharedExpenses(
-            items = expenses.map { it.toItem(settlements.orEmpty()) },
+            // Los pagos sin gasto asignado y los gastos que compensan la deuda cubren primero lo más viejo.
+            items = if (settlements == null) {
+                items
+            } else {
+                SharedPaymentAllocator.allocate(
+                    items,
+                    settlements.map { PaymentRecord(it.from_user.id, it.to_user.id, it.amount) }
+                )
+            },
             paymentsAvailable = settlements != null
         )
     }
@@ -298,16 +309,17 @@ class SharedExpenseRepositoryImpl @Inject constructor(
         expense: SharedExpenseItem,
         userId: String
     ): ExpensePayment? {
-        val share = expense.shares.firstOrNull { it.userId == userId } ?: return null
+        if (expense.shares.none { it.userId == userId }) return null
 
         suspend fun payments() = api.listSettlements(groupId).filter {
             it.from_user.id == userId && it.to_user.id == expense.payerId &&
                 ExpensePaymentTag.refOf(it.note) == expense.paymentRef
         }
 
-        // Se consulta de nuevo para no pagar dos veces.
+        // Se consulta de nuevo para no pagar dos veces; lo ya cubierto por abonos generales también cuenta.
         val before = payments()
-        val due = share.copy(paid = before.sumOf { it.amount }).pending
+        val due = getSharedExpenses(groupId).items
+            .firstOrNull { it.id == expense.id }?.pendingFor(userId) ?: 0.0
         if (due == 0.0) return null
 
         return try {

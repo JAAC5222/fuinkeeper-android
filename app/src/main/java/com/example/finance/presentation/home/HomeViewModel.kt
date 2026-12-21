@@ -11,6 +11,7 @@ import com.example.finance.domain.model.Category
 import com.example.finance.domain.model.Transaction
 import com.example.finance.domain.model.Wallet
 import com.example.finance.domain.model.ExpenseMode
+import com.example.finance.domain.model.isDebtReimbursement
 import com.example.finance.domain.repository.CategoryRepository
 import com.example.finance.domain.repository.TransactionRepository
 import com.example.finance.domain.repository.WalletRepository
@@ -59,9 +60,8 @@ class HomeViewModel @Inject constructor(
 
     private val financialsFlow = combine(
         walletRepo.getTotalBalance(),
-        transactionRepo.getSumByTypeAndDateRange(TransactionType.INCOME, startOfMonth, endOfMonth),
         transactionRepo.getSumByTypeAndDateRange(TransactionType.EXPENSE, startOfMonth, endOfMonth)
-    ) { total, income, expense -> Triple(total, income, expense) }
+    ) { total, expense -> total to expense }
 
     private val categoriesFlow = combine(
         categoryRepo.getCategoriesByType(CategoryType.INCOME),
@@ -77,14 +77,18 @@ class HomeViewModel @Inject constructor(
         categoriesFlow,
         monthlyTransactionsFlow
     ) { wallets, recent, financials, categories, monthlyTransactions ->
-        val (total, income, expense) = financials
+        val (total, expense) = financials
+        // Lo que te devuelven de un gasto compartido no es ingreso: se excluye del mes.
+        val income = monthlyTransactions
+            .filter { it.type == TransactionType.INCOME && !it.isDebtReimbursement }
+            .sumOf { it.amount }
         val (incomeCats, expenseCats) = categories
         val spent = monthlyTransactions
             .filter { it.type == TransactionType.EXPENSE && it.categoryId != null }
             .groupBy { it.categoryId!! }
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
         val received = monthlyTransactions
-            .filter { it.type == TransactionType.INCOME && it.categoryId != null }
+            .filter { it.type == TransactionType.INCOME && !it.isDebtReimbursement && it.categoryId != null }
             .groupBy { it.categoryId!! }
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
         HomeUiState(
@@ -105,7 +109,13 @@ class HomeViewModel @Inject constructor(
         initialValue = HomeUiState()
     )
 
-    fun addIncomeTransaction(walletId: Long, categoryId: Long, amount: Double, note: String) = viewModelScope.launch {
+    fun addIncomeTransaction(
+        walletId: Long,
+        categoryId: Long,
+        amount: Double,
+        note: String,
+        date: Long = System.currentTimeMillis()
+    ) = viewModelScope.launch {
         if (amount <= 0) {
             _uiEvent.send(context.getString(R.string.err_amount_positive))
             return@launch
@@ -121,7 +131,8 @@ class HomeViewModel @Inject constructor(
                 categoryId = categoryId,
                 amount = amount,
                 type = TransactionType.INCOME,
-                note = note
+                note = note,
+                date = date
             )
         )
         _uiEvent.send(context.getString(R.string.msg_income_registered))
