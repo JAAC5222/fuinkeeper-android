@@ -335,6 +335,8 @@
     <string name="received_payment_error">No se pudo guardar. Intenta de nuevo.</string>
     <string name="expense_date">Fecha</string>
     <string name="expense_today">hoy</string>
+    <string name="date_today">Hoy</string>
+    <string name="date_yesterday">Ayer</string>
     <string name="expense_pick_date">Elegir fecha</string>
     <string name="expense_note_hint">Escribe un comentario</string>
     <string name="action_done">Listo</string>
@@ -354,6 +356,7 @@
     <string name="shared_expense_paid">Pagada</string>
     <string name="shared_expense_pay_title">Pagar transacción</string>
     <string name="shared_expense_pay_summary">Pagarás a %1$s tu parte de este gasto: %2$s</string>
+    <string name="shared_expense_pay_summary_partial">Pagarás a %1$s lo que falta de tu parte de este gasto: %2$s (ya abonado %3$s de %4$s)</string>
     <string name="shared_expense_pay_over_net">Tu saldo neto pendiente con %1$s es %2$s. Si pagas más, te quedará saldo a favor.</string>
     <string name="shared_expense_pay_note">Pago a %1$s: %2$s</string>
     <string name="shared_expense_awaiting">Tú pagaste este gasto; la otra persona aún no ha pagado su parte aquí.</string>
@@ -375,6 +378,23 @@
     <string name="settings_translate_content">Traducir con Google</string>
     <string name="settings_translate_content_help">Google Translate (Traductor de Google) traduce los comentarios y categorías en este dispositivo. Los modelos de idioma (unos 30 MB) se descargan por Wi-Fi. Lo que guardaste no se modifica.</string>
     <string name="settings_translation_service_link">Acerca de Google Cloud Translation</string>
+    <string name="wallets_new_account">Nueva cuenta</string>
+    <string name="wallets_enter_title">Escribe el nombre</string>
+    <string name="wallets_decoration">Color</string>
+    <string name="action_create">Crear</string>
+    <string name="register_delete_expense_category">Eliminar categoría de gasto</string>
+    <string name="register_delete_expense_category_message">¿Eliminar \'%1$s\'? Sus transacciones se conservan, pero quedarán sin categoría.</string>
+    <string name="transactions_filter_account">Cuenta</string>
+    <string name="transactions_filter_category">Categoría</string>
+    <string name="transactions_filter_income_source">Fuente de ingreso</string>
+    <string name="transactions_filter_period">Periodo</string>
+    <string name="transactions_period_this_month">Este mes</string>
+    <string name="transactions_period_last_month">Mes pasado</string>
+    <string name="transactions_period_last_30_days">Últimos 30 días</string>
+    <string name="transactions_period_this_year">Este año</string>
+    <string name="transactions_clear_filters">Limpiar filtros</string>
+    <string name="stats_last_months">Últimos 6 meses</string>
+    <string name="stats_cumulative_spending">Gasto acumulado del mes</string>
 </resources>
 
 

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.finance.R
+import com.example.finance.presentation.register.EditMovementScreen
 import com.example.finance.data.local.entity.TransactionType
 import com.example.finance.domain.model.Category
 import com.example.finance.domain.model.ExpenseMode
@@ -135,46 +136,80 @@ fun TransactionsScreen(
             }
         }
     ) { padding ->
-        if (state.transactions.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .background(MaterialTheme.colorScheme.background),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-            ) {
-                Text(
-                    stringResource(R.string.transactions_none),
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .background(MaterialTheme.colorScheme.background),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                itemsIndexed(state.transactions, key = { _, tx -> tx.id }) { index, tx ->
-                    StaggeredItem(index = index, modifier = Modifier.animateItem()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (selecting) {
-                                Checkbox(checked = tx.id in selectedIds, onCheckedChange = { toggle(tx.id) })
-                            }
-                            TransactionRow(
-                                tx,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(MaterialTheme.shapes.large)
-                                    .combinedClickable(
-                                        onClick = { if (selecting) toggle(tx.id) else viewModel.startEditTransaction(tx) },
-                                        onLongClick = { toggle(tx.id) }
-                                    )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            TransactionSearchField(
+                query = state.criteria.query,
+                onQueryChange = viewModel::setSearch,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            TransactionFilterRow(
+                state = state,
+                onWallet = viewModel::setWallet,
+                onCategory = viewModel::setCategory,
+                onIncomeSource = viewModel::setIncomeSource,
+                onPeriod = viewModel::setPeriod
+            )
+
+            if (state.transactions.isEmpty()) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        stringResource(R.string.transactions_none),
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (state.criteria.isActive && !state.isLoading) {
+                        TextButton(onClick = viewModel::clearFilters) {
+                            Text(stringResource(R.string.transactions_clear_filters))
+                        }
+                    }
+                }
+            } else {
+                val entries = remember(state.transactions) { groupByDay(state.transactions) }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(
+                        entries,
+                        key = { _, entry -> if (entry is TransactionListEntry.Day) "day-${entry.date}" else "tx-${(entry as TransactionListEntry.Item).transaction.id}" }
+                    ) { index, entry ->
+                        if (entry is TransactionListEntry.Day) {
+                            Text(
+                                dayTitle(entry.date),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.animateItem().padding(top = if (index == 0) 0.dp else 8.dp)
                             )
+                            return@itemsIndexed
+                        }
+                        val tx = (entry as TransactionListEntry.Item).transaction
+                        StaggeredItem(index = index, modifier = Modifier.animateItem()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (selecting) {
+                                    Checkbox(checked = tx.id in selectedIds, onCheckedChange = { toggle(tx.id) })
+                                }
+                                TransactionRow(
+                                    tx,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(MaterialTheme.shapes.large)
+                                        .combinedClickable(
+                                            onClick = { if (selecting) toggle(tx.id) else viewModel.startEditTransaction(tx) },
+                                            onLongClick = { toggle(tx.id) }
+                                        )
+                                )
+                            }
                         }
                     }
                 }
@@ -206,24 +241,22 @@ fun TransactionsScreen(
     }
 
     state.editingTransaction?.let { editing ->
-        AddTransactionSheet(
+        EditMovementScreen(
+            transaction = editing,
             wallets = state.wallets,
-            expenseCategories = state.expenseCategories,
-            incomeCategories = state.incomeCategories,
             onDismiss = { viewModel.stopEditTransaction() },
             onDelete = { pendingDelete = listOf(editing) },
-            title = stringResource(R.string.transactions_edit),
-            initialTransaction = editing,
-            onConfirm = { walletId, categoryId, amount, type, note, expenseMode, toWalletId ->
+            onSave = { amount, note, expenseMode, date ->
                 viewModel.updateTransaction(
-                    toWalletId = toWalletId,
                     original = editing,
-                    walletId = walletId,
-                    categoryId = categoryId,
+                    walletId = editing.walletId,
+                    categoryId = editing.categoryId,
                     amount = amount,
-                    type = type,
+                    type = editing.type,
                     note = note,
-                    expenseMode = expenseMode
+                    expenseMode = expenseMode,
+                    toWalletId = editing.toWalletId,
+                    date = date
                 )
             }
         )
@@ -435,6 +468,41 @@ private fun SimpleSelector(
                     expanded = false
                 })
             }
+        }
+    }
+}
+
+private sealed interface TransactionListEntry {
+    data class Day(val date: java.time.LocalDate) : TransactionListEntry
+    data class Item(val transaction: com.example.finance.domain.model.Transaction) : TransactionListEntry
+}
+
+/** Intercala un encabezado por cada día; las transacciones ya vienen de la más reciente a la más antigua. */
+private fun groupByDay(transactions: List<com.example.finance.domain.model.Transaction>): List<TransactionListEntry> {
+    val zone = java.time.ZoneId.systemDefault()
+    val result = mutableListOf<TransactionListEntry>()
+    var current: java.time.LocalDate? = null
+    transactions.forEach { tx ->
+        val day = java.time.Instant.ofEpochMilli(tx.date).atZone(zone).toLocalDate()
+        if (day != current) {
+            result += TransactionListEntry.Day(day)
+            current = day
+        }
+        result += TransactionListEntry.Item(tx)
+    }
+    return result
+}
+
+@Composable
+private fun dayTitle(date: java.time.LocalDate): String {
+    val today = java.time.LocalDate.now()
+    return when (date) {
+        today -> stringResource(R.string.date_today)
+        today.minusDays(1) -> stringResource(R.string.date_yesterday)
+        else -> {
+            val pattern = if (date.year == today.year) "EEEE, d MMM" else "EEEE, d MMM yyyy"
+            date.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.getDefault()))
+                .replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
         }
     }
 }

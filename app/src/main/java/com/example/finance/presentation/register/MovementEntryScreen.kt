@@ -52,6 +52,16 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Valores con los que se abre la pantalla al editar un movimiento. */
+data class MovementInitial(
+    val amountExpression: String,
+    val note: String,
+    val expenseMode: ExpenseMode,
+    val dateMillis: Long,
+    /** Importe que el saldo de la billetera ya tiene aplicado (el original, si era un egreso). */
+    val countedAmount: Double
+)
+
 private const val DAYS_BEFORE = 30L
 private const val DAYS_AFTER = 1L
 
@@ -68,20 +78,32 @@ fun MovementEntryScreen(
     targetColorHex: String,
     showExpenseMode: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (amount: Double, note: String, expenseMode: ExpenseMode, dateMillis: Long) -> Unit
+    onConfirm: (amount: Double, note: String, expenseMode: ExpenseMode, dateMillis: Long) -> Unit,
+    sourceName: String = wallet.name,
+    /** En false (ingresos) no se revisa que la billetera tenga saldo. */
+    requireFunds: Boolean = true,
+    /** Al editar: valores iniciales y botón para eliminar. */
+    initial: MovementInitial? = null,
+    onDelete: (() -> Unit)? = null
 ) {
     val today = remember { LocalDate.now() }
-    var expression by rememberSaveable { mutableStateOf("") }
-    var epochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
-    var note by rememberSaveable { mutableStateOf("") }
-    var expenseMode by rememberSaveable { mutableStateOf(ExpenseMode.PERSONAL) }
+    var expression by rememberSaveable { mutableStateOf(initial?.amountExpression.orEmpty()) }
+    var epochDay by rememberSaveable {
+        mutableLongStateOf(
+            initial?.dateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
+                ?: today.toEpochDay()
+        )
+    }
+    var note by rememberSaveable { mutableStateOf(initial?.note.orEmpty()) }
+    var expenseMode by rememberSaveable { mutableStateOf(initial?.expenseMode ?: ExpenseMode.PERSONAL) }
     var showKeypad by rememberSaveable { mutableStateOf(true) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
 
     val date = LocalDate.ofEpochDay(epochDay)
     val amount = AmountExpression.evaluate(expression)?.toDouble()
-    val insufficient = amount != null && !wallet.canCover(amount)
+    // Al editar, el saldo ya descuenta el importe original.
+    val insufficient = requireFunds && amount != null && !wallet.canCover(amount - (initial?.countedAmount ?: 0.0))
     val canSave = amount != null && amount > 0.0 && !insufficient && !saved
 
     Dialog(
@@ -106,7 +128,7 @@ fun MovementEntryScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Header(wallet.name, targetName, targetIconName, targetColorHex, date, today, onDismiss)
+                    Header(sourceName, targetName, targetIconName, targetColorHex, date, today, onDismiss)
 
                     SectionTitle(R.string.label_amount)
                     AmountBox(expression, active = showKeypad, onClick = ::openKeypad)
@@ -165,7 +187,10 @@ fun MovementEntryScreen(
                     onClick = {
                         if (amount != null) {
                             saved = true // Evita registrar dos veces con un doble toque.
-                            onConfirm(amount, note, expenseMode, dateToMillis(date))
+                            val original = initial?.dateMillis
+                            val sameDay = original != null &&
+                                Instant.ofEpochMilli(original).atZone(ZoneId.systemDefault()).toLocalDate() == date
+                            onConfirm(amount, note, expenseMode, if (sameDay) original!! else dateToMillis(date))
                         }
                     },
                     enabled = canSave,
@@ -177,6 +202,15 @@ fun MovementEntryScreen(
                         .height(52.dp)
                 ) {
                     Text(stringResource(R.string.action_done).uppercase(), fontWeight = FontWeight.Bold)
+                }
+
+                if (onDelete != null) {
+                    TextButton(
+                        onClick = onDelete,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
 
                 if (showKeypad) {

@@ -293,8 +293,18 @@ class SharedBalanceViewModel @Inject constructor(
             if (original == null) {
                 it.copy(expenseNotice = ExpenseNotice.NO_ORIGINAL)
             } else {
-                it.copy(editingTransaction = original)
+                it.copy(
+                    editingTransaction = original,
+                    deletingHasPayments = expense.shares.any { s -> s.paid > 0.0 }
+                )
             }
+        }
+    }
+
+    /** Desde la pantalla de edición: pasa a confirmar la eliminación de la misma transacción. */
+    fun startDeletingEdited() {
+        _uiState.update { state ->
+            state.editingTransaction?.let { state.copy(editingTransaction = null, deletingTransaction = it) } ?: state
         }
     }
 
@@ -340,7 +350,8 @@ class SharedBalanceViewModel @Inject constructor(
         amount: Double,
         type: TransactionType,
         note: String,
-        expenseMode: ExpenseMode
+        expenseMode: ExpenseMode,
+        date: Long? = null
     ) {
         val original = _uiState.value.editingTransaction ?: return
         if (amount <= 0.0 || walletId == 0L) {
@@ -352,6 +363,7 @@ class SharedBalanceViewModel @Inject constructor(
             categoryId = categoryId,
             amount = amount,
             type = type,
+            date = date ?: original.date,
             note = if (type == TransactionType.EXPENSE) expenseMode.applyTo(note) else note
         )
         applyChange(ExpenseNotice.UPDATED) { transactionRepository.updateTransaction(updated) }

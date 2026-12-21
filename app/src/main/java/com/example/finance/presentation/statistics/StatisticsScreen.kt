@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +64,7 @@ import com.example.finance.presentation.components.StaggeredItem
 import com.example.finance.presentation.theme.FinTheme
 import com.example.finance.util.formatMoney
 import com.example.finance.util.monthName
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,8 +73,8 @@ fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val savingsRate = if (state.totalIncome > 0) {
-        (((state.totalIncome - state.totalExpense) / state.totalIncome) * 100).coerceAtLeast(0.0)
+    val savingsRate = if (state.data.totalIncome > 0) {
+        (((state.data.totalIncome - state.data.totalExpense) / state.data.totalIncome) * 100).coerceAtLeast(0.0)
     } else 0.0
     var direction by remember { mutableIntStateOf(1) }
 
@@ -165,47 +168,17 @@ fun StatisticsScreen(
                             }
 
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Bottom
-                            ) {
-                                val bars = listOf(0.35f, 0.52f, 0.48f, 0.72f, 1f)
-                                bars.forEachIndexed { index, ratio ->
-                                    val animatedRatio by animateFloatAsState(
-                                        targetValue = ratio,
-                                        animationSpec = tween(
-                                            durationMillis = 700,
-                                            delayMillis = index * 80,
-                                            easing = FastOutSlowInEasing
-                                        ),
-                                        label = "bar$index"
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height((36 * animatedRatio + 8).dp)
-                                            .background(
-                                                Color.White.copy(alpha = if (index == bars.lastIndex) 0.85f else 0.35f),
-                                                RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
-                                            )
-                                    )
-                                }
-                            }
-
-                            Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 HeroStatChip(
                                     label = stringResource(R.string.stats_income),
-                                    value = "+${formatMoney(state.totalIncome)}",
+                                    value = "+${formatMoney(state.data.totalIncome)}",
                                     modifier = Modifier.weight(1f)
                                 )
                                 HeroStatChip(
                                     label = stringResource(R.string.stats_expenses),
-                                    value = "-${formatMoney(state.totalExpense)}",
+                                    value = "-${formatMoney(state.data.totalExpense)}",
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -220,12 +193,12 @@ fun StatisticsScreen(
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatRow(
                                 label = stringResource(R.string.stats_income),
-                                amount = state.totalIncome,
+                                amount = state.data.totalIncome,
                                 color = FinTheme.colors.income
                             )
                             StatRow(
                                 label = stringResource(R.string.stats_expenses),
-                                amount = state.totalExpense,
+                                amount = state.data.totalExpense,
                                 color = FinTheme.colors.expense
                             )
                             Spacer(Modifier.height(2.dp))
@@ -239,9 +212,9 @@ fun StatisticsScreen(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 AnimatedAmountText(
-                                    amount = state.totalIncome - state.totalExpense,
+                                    amount = state.data.totalIncome - state.data.totalExpense,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = if (state.totalIncome >= state.totalExpense) {
+                                    color = if (state.data.totalIncome >= state.data.totalExpense) {
                                         FinTheme.colors.income
                                     } else {
                                         FinTheme.colors.expense
@@ -253,54 +226,125 @@ fun StatisticsScreen(
                 }
             }
 
-            if (state.categoryBreakdown.isEmpty()) {
-                item { Text(stringResource(R.string.stats_no_data)) }
-            } else {
-                val maxAmount = state.categoryBreakdown.maxOf { it.amount }.coerceAtLeast(1.0)
-                itemsIndexed(state.categoryBreakdown) { index, item ->
-                    StaggeredItem(index = 2 + index) {
-                        ModernCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(safeParseColor(item.color))
-                                        )
-                                        TranslatedContent(listOf(item.name)) { (name) ->
-                                            Text(name, style = MaterialTheme.typography.titleSmall)
-                                        }
-                                    }
-                                    Text(
-                                        formatMoney(item.amount),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                val categoryColor = safeParseColor(item.color)
-                                AnimatedProgressBar(
-                                    progress = (item.amount / maxAmount).toFloat(),
-                                    brush = Brush.linearGradient(
-                                        listOf(categoryColor, categoryColor.copy(alpha = 0.6f))
-                                    ),
-                                    trackColor = categoryColor.copy(alpha = 0.1f),
-                                    height = 6.dp
-                                )
+            item {
+                StaggeredItem(index = 2) {
+                    ChartCard(title = stringResource(R.string.stats_spending_by_category)) {
+                        CategoryDonutSection(state.data)
+                    }
+                }
+            }
+
+            item {
+                StaggeredItem(index = 3) {
+                    ChartCard(title = stringResource(R.string.stats_last_months)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MonthlyBarChart(
+                                months = state.data.monthly,
+                                labelFor = { monthName(it.month).take(3) },
+                                incomeColor = FinTheme.colors.income,
+                                expenseColor = FinTheme.colors.expense,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                LegendDot(FinTheme.colors.income, stringResource(R.string.stats_income))
+                                LegendDot(FinTheme.colors.expense, stringResource(R.string.stats_expenses))
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                StaggeredItem(index = 4) {
+                    ChartCard(title = stringResource(R.string.stats_cumulative_spending)) {
+                        if (state.data.totalExpense > 0) {
+                            CumulativeLineChart(
+                                values = state.data.cumulativeExpense,
+                                color = FinTheme.colors.expense,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            Text(
+                                stringResource(R.string.stats_no_data),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartCard(title: String, content: @Composable () -> Unit) {
+    ModernCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
+}
+
+/** Dona de gasto por categoría con su leyenda (porcentaje e importe). */
+@Composable
+private fun CategoryDonutSection(data: StatisticsData) {
+    val breakdown = data.categoryBreakdown
+    if (breakdown.isEmpty() && data.uncategorizedExpense <= 0.0) {
+        Text(stringResource(R.string.stats_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val uncategorizedLabel = stringResource(R.string.shared_expense_no_category)
+    val uncategorizedColor = MaterialTheme.colorScheme.outline
+    var selected by remember(data) { mutableStateOf<Int?>(null) }
+
+    TranslatedContent(breakdown.map { it.name }) { names ->
+        val slices = breakdown.mapIndexed { i, item -> DonutSlice(names[i], item.amount, safeParseColor(item.color)) } +
+            listOfNotNull(
+                data.uncategorizedExpense.takeIf { it > 0.0 }?.let { DonutSlice(uncategorizedLabel, it, uncategorizedColor) }
+            )
+        val total = slices.sumOf { it.value }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            DonutChart(
+                slices = slices,
+                selected = selected,
+                onSelect = { selected = it },
+                centerLabel = stringResource(R.string.stats_expenses)
+            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                slices.forEachIndexed { index, slice ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { selected = if (selected == index) null else index },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(slice.color))
+                        Text(
+                            slice.label,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1
+                        )
+                        Text(
+                            "${(slice.value / total * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(formatMoney(slice.value), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

@@ -8,11 +8,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.finance.R
-import com.example.finance.data.local.entity.WalletType
 import com.example.finance.domain.model.Category
 import com.example.finance.domain.model.ExpenseMode
 import com.example.finance.domain.model.Wallet
@@ -86,23 +88,19 @@ fun RegisterScreenV2(
     var hoveredExpenseId by remember { mutableStateOf<Long?>(null) }
 
     var showAddIncomeDialog by remember { mutableStateOf(false) }
-    var newIncomeName by remember { mutableStateOf("") }
 
     var editingIncomeId by remember { mutableStateOf<Long?>(null) }
     var editingWalletId by remember { mutableStateOf<Long?>(null) }
 
     var showAddWalletDialog by remember { mutableStateOf(false) }
-    var newWalletName by remember { mutableStateOf("") }
-    var newWalletBalance by remember { mutableStateOf("") }
-    var newWalletIsCredit by remember { mutableStateOf(false) }
 
     var showAddExpenseCategoryDialog by remember { mutableStateOf(false) }
-    var newExpenseName by remember { mutableStateOf("") }
-    var newExpenseBudget by remember { mutableStateOf("") }
-    var newExpenseIcon by remember { mutableStateOf(categoryExpenseIcons.first()) }
-    var newExpenseColor by remember { mutableStateOf(categoryColors.first()) }
 
     var pendingDrop by remember { mutableStateOf<PendingDropV2?>(null) }
+
+    val scrollState = rememberScrollState()
+    var viewportBounds by remember { mutableStateOf(Rect.Zero) }
+    val density = LocalDensity.current
 
     LaunchedEffect(Unit) {
         viewModel.uiEvent.collectLatest { snackbarHostState.showSnackbar(it) }
@@ -185,6 +183,28 @@ fun RegisterScreenV2(
         hoveredExpenseId = null
     }
 
+    // Scroll automático mientras una billetera se mantiene cerca del borde superior o inferior.
+    // Corre por cuadro porque con el dedo quieto no llegan eventos de arrastre.
+    LaunchedEffect(isDragging) {
+        if (!isDragging || dragSource?.first != "WALLET") return@LaunchedEffect
+        val edge = with(density) { 96.dp.toPx() }
+        val maxSpeed = with(density) { 700.dp.toPx() } // por segundo
+        var lastFrame = withFrameNanos { it }
+        while (true) {
+            val frame = withFrameNanos { it }
+            val seconds = (frame - lastFrame) / 1_000_000_000f
+            lastFrame = frame
+            // De -1 (borde superior) a 1 (borde inferior); 0 fuera de las zonas de borde.
+            val intensity = (
+                (dragPosition.y - (viewportBounds.bottom - edge)).coerceAtLeast(0f) -
+                    (viewportBounds.top + edge - dragPosition.y).coerceAtLeast(0f)
+                ).div(edge).coerceIn(-1f, 1f)
+            if (intensity != 0f) scrollState.scrollBy(intensity * maxSpeed * seconds)
+            // Los destinos se mueven bajo el dedo, así que se recalcula el resaltado.
+            updateHover(dragPosition)
+        }
+    }
+
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Box(
             modifier = Modifier
@@ -192,87 +212,87 @@ fun RegisterScreenV2(
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                userScrollEnabled = !isDragging
+            // Column y no LazyColumn: la billetera arrastrada debe seguir compuesta aunque
+            // el scroll automático la saque de la vista; si no, el arrastre se corta.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
+                    .verticalScroll(scrollState, enabled = !isDragging)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Top App Bar
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                stringResource(R.string.home_total_balance),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 11.sp
-                                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            stringResource(R.string.home_total_balance),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
                             )
-                            AnimatedAmountText(
-                                amount = state.totalBalance,
-                                style = MoneyMedium.copy(fontSize = 28.sp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        IconButton(onClick = {}) {
-                            Icon(
-                                imageVector = Icons.Filled.Notifications,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        )
+                        AnimatedAmountText(
+                            amount = state.totalBalance,
+                            style = MoneyMedium.copy(fontSize = 28.sp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = {}) {
+                        Icon(
+                            imageVector = Icons.Filled.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
                 // Income Sources
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.home_section_income),
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        TranslatedContent(state.incomeCategories.map { it.name }) { incomeNames ->
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(
-                                    count = state.incomeCategories.size + 1,
-                                    key = { index -> state.incomeCategories.getOrNull(index)?.id ?: -1L }
-                                ) { index ->
-                                    if (index < state.incomeCategories.size) {
-                                        val cat = state.incomeCategories[index]
-                                        DraggableCircleItemV2(
-                                            name = cat.name,
-                                            displayName = incomeNames[index],
-                                            iconName = cat.iconName,
-                                            colorHex = cat.colorHex,
-                                            received = state.receivedByCategory[cat.id] ?: 0.0,
-                                            onClick = { editingIncomeId = cat.id },
-                                            onDragStart = { center ->
-                                                onItemDragStart(
-                                                    "INCOME",
-                                                    cat.id,
-                                                    cat.name,
-                                                    cat.iconName,
-                                                    cat.colorHex,
-                                                    center
-                                                )
-                                            },
-                                            onDragDelta = ::onItemDragDelta,
-                                            onDragEnd = ::onItemDragEnd
-                                        )
-                                    } else {
-                                        AddCircleButtonV2(onClick = { showAddIncomeDialog = true })
-                                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.home_section_income),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    TranslatedContent(state.incomeCategories.map { it.name }) { incomeNames ->
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(
+                                count = state.incomeCategories.size + 1,
+                                key = { index -> state.incomeCategories.getOrNull(index)?.id ?: -1L }
+                            ) { index ->
+                                if (index < state.incomeCategories.size) {
+                                    val cat = state.incomeCategories[index]
+                                    DraggableCircleItemV2(
+                                        name = cat.name,
+                                        displayName = incomeNames[index],
+                                        iconName = cat.iconName,
+                                        colorHex = cat.colorHex,
+                                        received = state.receivedByCategory[cat.id] ?: 0.0,
+                                        onClick = { editingIncomeId = cat.id },
+                                        onDragStart = { center ->
+                                            onItemDragStart(
+                                                "INCOME",
+                                                cat.id,
+                                                cat.name,
+                                                cat.iconName,
+                                                cat.colorHex,
+                                                center
+                                            )
+                                        },
+                                        onDragDelta = ::onItemDragDelta,
+                                        onDragEnd = ::onItemDragEnd
+                                    )
+                                } else {
+                                    AddCircleButtonV2(onClick = { showAddIncomeDialog = true })
                                 }
                             }
                         }
@@ -280,56 +300,102 @@ fun RegisterScreenV2(
                 }
 
                 // Wallets
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.register_wallets_banks),
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val walletCountWithAdd = state.wallets.size + 1
-                            (0 until walletCountWithAdd).toList().chunked(2).forEach { rowIndices ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowIndices.forEach { index ->
-                                        if (index < state.wallets.size) {
-                                            val wallet = state.wallets[index]
-                                            key(wallet.id) {
-                                                DisposableEffect(Unit) { onDispose { walletBounds.remove(wallet.id) } }
-                                                WalletCardV2(
-                                                    wallet = wallet,
-                                                    onClick = { editingWalletId = wallet.id },
-                                                    isHovered = hoveredWalletId == wallet.id,
-                                                    onBoundsChanged = { walletBounds[wallet.id] = it },
-                                                    onDragStart = { center ->
-                                                        onItemDragStart(
-                                                            "WALLET",
-                                                            wallet.id,
-                                                            wallet.name,
-                                                            wallet.iconName,
-                                                            wallet.colorHex,
-                                                            center
-                                                        )
-                                                    },
-                                                    onDragDelta = ::onItemDragDelta,
-                                                    onDragEnd = ::onItemDragEnd,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                        } else {
-                                            AddWalletButtonV2(
-                                                onClick = { showAddWalletDialog = true },
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.register_wallets_banks),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val walletCountWithAdd = state.wallets.size + 1
+                        (0 until walletCountWithAdd).toList().chunked(2).forEach { rowIndices ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowIndices.forEach { index ->
+                                    if (index < state.wallets.size) {
+                                        val wallet = state.wallets[index]
+                                        key(wallet.id) {
+                                            DisposableEffect(Unit) { onDispose { walletBounds.remove(wallet.id) } }
+                                            WalletCardV2(
+                                                wallet = wallet,
+                                                onClick = { editingWalletId = wallet.id },
+                                                isHovered = hoveredWalletId == wallet.id,
+                                                onBoundsChanged = { walletBounds[wallet.id] = it },
+                                                onDragStart = { center ->
+                                                    onItemDragStart(
+                                                        "WALLET",
+                                                        wallet.id,
+                                                        wallet.name,
+                                                        wallet.iconName,
+                                                        wallet.colorHex,
+                                                        center
+                                                    )
+                                                },
+                                                onDragDelta = ::onItemDragDelta,
+                                                onDragEnd = ::onItemDragEnd,
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }
+                                    } else {
+                                        AddWalletButtonV2(
+                                            onClick = { showAddWalletDialog = true },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
-                                    repeat(2 - rowIndices.size) {
+                                }
+                                repeat(2 - rowIndices.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Expenses
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.register_spending_categories),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    TranslatedContent(state.expenseCategories.map { it.name }) { expenseNames ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val expenseCountWithAdd = state.expenseCategories.size + 1
+                            (0 until expenseCountWithAdd).toList().chunked(4).forEach { rowIndices ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    rowIndices.forEach { index ->
+                                        if (index < state.expenseCategories.size) {
+                                            val cat = state.expenseCategories[index]
+                                            ExpenseCircleV2(
+                                                category = cat,
+                                                displayName = expenseNames[index],
+                                                spent = state.spentByCategory[cat.id] ?: 0.0,
+                                                isHovered = hoveredExpenseId == cat.id,
+                                                onBoundsChanged = { expenseBounds[cat.id] = it },
+                                                onLongPress = { onCategoryLongPress(cat.id) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier.weight(1f),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                AddCircleButtonV2(onClick = { showAddExpenseCategoryDialog = true })
+                                            }
+                                        }
+                                    }
+                                    repeat(4 - rowIndices.size) {
                                         Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
@@ -338,57 +404,7 @@ fun RegisterScreenV2(
                     }
                 }
 
-                // Expenses
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(R.string.register_spending_categories),
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        TranslatedContent(state.expenseCategories.map { it.name }) { expenseNames ->
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                val expenseCountWithAdd = state.expenseCategories.size + 1
-                                (0 until expenseCountWithAdd).toList().chunked(4).forEach { rowIndices ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        rowIndices.forEach { index ->
-                                            if (index < state.expenseCategories.size) {
-                                                val cat = state.expenseCategories[index]
-                                                ExpenseCircleV2(
-                                                    category = cat,
-                                                    displayName = expenseNames[index],
-                                                    spent = state.spentByCategory[cat.id] ?: 0.0,
-                                                    isHovered = hoveredExpenseId == cat.id,
-                                                    onBoundsChanged = { expenseBounds[cat.id] = it },
-                                                    onLongPress = { onCategoryLongPress(cat.id) },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            } else {
-                                                Box(
-                                                    modifier = Modifier.weight(1f),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    AddCircleButtonV2(onClick = { showAddExpenseCategoryDialog = true })
-                                                }
-                                            }
-                                        }
-                                        repeat(4 - rowIndices.size) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item { Spacer(modifier = Modifier.height(32.dp)) }
+                Spacer(modifier = Modifier.height(32.dp))
             }
 
             // Drag overlay
@@ -401,230 +417,104 @@ fun RegisterScreenV2(
             }
 
             if (showAddExpenseCategoryDialog) {
-                AlertDialog(
-                    onDismissRequest = { showAddExpenseCategoryDialog = false },
-                    shape = MaterialTheme.shapes.extraLarge,
-                    title = { Text(stringResource(R.string.register_add_expense_category)) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
-                                value = newExpenseName,
-                                onValueChange = { newExpenseName = it },
-                                label = { Text(stringResource(R.string.register_category_name)) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = newExpenseBudget,
-                                onValueChange = { newExpenseBudget = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                label = { Text(stringResource(R.string.categories_monthly_budget)) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(stringResource(R.string.label_icon), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(categoryExpenseIcons) { icon ->
-                                    val selected = newExpenseIcon == icon
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                                else MaterialTheme.colorScheme.surfaceVariant
-                                            )
-                                            .bouncyClickable(scaleDown = 0.85f) { newExpenseIcon = icon },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            iconForName(icon),
-                                            contentDescription = icon,
-                                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            Text(stringResource(R.string.label_color), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(categoryColors) { hex ->
-                                    val selected = newExpenseColor == hex
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                                                else Color.Transparent,
-                                                shape = CircleShape
-                                            )
-                                            .padding(2.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                try {
-                                                    Color(android.graphics.Color.parseColor(hex))
-                                                } catch (_: Exception) {
-                                                    MaterialTheme.colorScheme.primary
-                                                }
-                                            )
-                                            .bouncyClickable(scaleDown = 0.85f) { newExpenseColor = hex },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (selected) {
-                                            Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                val name = newExpenseName.trim()
-                                if (name.isNotEmpty()) {
-                                    viewModel.createOutcome(
-                                        name = name,
-                                        colorHex = newExpenseColor,
-                                        iconName = newExpenseIcon,
-                                        budgetLimit = newExpenseBudget.toDoubleOrNull() ?: 0.0
-                                    )
-                                    newExpenseName = ""
-                                    newExpenseBudget = ""
-                                    newExpenseIcon = categoryExpenseIcons.first()
-                                    newExpenseColor = categoryColors.first()
-                                    showAddExpenseCategoryDialog = false
-                                }
-                            },
-                            enabled = newExpenseName.isNotBlank()
-                        ) { Text(stringResource(R.string.action_save)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showAddExpenseCategoryDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                CategorySheet(
+                    title = R.string.register_add_expense_category,
+                    nameLabel = R.string.register_category_name,
+                    icons = categoryExpenseIcons,
+                    colors = categoryColors,
+                    defaultColor = categoryColors.first(),
+                    showBudget = true,
+                    onDismiss = { showAddExpenseCategoryDialog = false },
+                    onSave = { name, budgetLimit, colorHex, iconName ->
+                        viewModel.createOutcome(
+                            name = name,
+                            colorHex = colorHex,
+                            iconName = iconName,
+                            budgetLimit = budgetLimit
+                        )
+                        showAddExpenseCategoryDialog = false
                     }
                 )
             }
 
             if (showAddIncomeDialog) {
-                AlertDialog(
-                    onDismissRequest = { showAddIncomeDialog = false },
-                    shape = MaterialTheme.shapes.extraLarge,
-                    title = { Text(stringResource(R.string.register_add_income_source)) },
-                    text = {
-                        OutlinedTextField(
-                            value = newIncomeName,
-                            onValueChange = { newIncomeName = it },
-                            label = { Text(stringResource(R.string.register_income_source_name)) },
-                            modifier = Modifier.fillMaxWidth()
+                CategorySheet(
+                    title = R.string.register_add_income_source,
+                    nameLabel = R.string.register_income_source_name,
+                    icons = categoryIncomeIcons,
+                    colors = categoryColors,
+                    defaultColor = categoryColors[7],
+                    showBudget = false,
+                    onDismiss = { showAddIncomeDialog = false },
+                    onSave = { name, _, colorHex, iconName ->
+                        viewModel.createIncomeSource(
+                            name = name,
+                            colorHex = colorHex,
+                            iconName = iconName,
+                            budgetLimit = 0.0
                         )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                val name = newIncomeName.trim()
-                                if (name.isNotEmpty()) {
-                                    viewModel.createIncomeSource(
-                                        name = name,
-                                        colorHex = categoryColors[7],
-                                        iconName = categoryIncomeIcons.first(),
-                                        budgetLimit = 0.0
-                                    )
-                                    newIncomeName = ""
-                                    showAddIncomeDialog = false
-                                }
-                            },
-                            enabled = newIncomeName.isNotBlank()
-                        ) { Text(stringResource(R.string.action_save)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showAddIncomeDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                        showAddIncomeDialog = false
                     }
                 )
             }
 
             if (showAddWalletDialog) {
-                AlertDialog(
-                    onDismissRequest = { showAddWalletDialog = false },
-                    shape = MaterialTheme.shapes.extraLarge,
-                    title = { Text(stringResource(R.string.register_add_wallet_bank)) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
-                                value = newWalletName,
-                                onValueChange = { newWalletName = it },
-                                label = { Text(stringResource(R.string.wallets_wallet_name)) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = newWalletBalance,
-                                onValueChange = { newWalletBalance = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            if (newWalletIsCredit) R.string.wallets_current_debt
-                                            else R.string.wallets_initial_balance
-                                        )
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            CreditCardSwitch(checked = newWalletIsCredit, onCheckedChange = { newWalletIsCredit = it })
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                val name = newWalletName.trim()
-                                if (name.isNotEmpty()) {
-                                    viewModel.createWallet(
-                                        name = name,
-                                        type = if (newWalletIsCredit) WalletType.CREDIT else WalletType.CASH,
-                                        balance = newWalletBalance.toDoubleOrNull() ?: 0.0,
-                                        currency = "USD",
-                                        colorHex = categoryColors[7],
-                                        iconName = if (newWalletIsCredit) "credit_card" else "account_balance_wallet"
-                                    )
-                                    newWalletName = ""
-                                    newWalletBalance = ""
-                                    newWalletIsCredit = false
-                                    showAddWalletDialog = false
-                                }
-                            },
-                            enabled = newWalletName.isNotBlank()
-                        ) { Text(stringResource(R.string.action_save)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showAddWalletDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                WalletSheet(
+                    onDismiss = { showAddWalletDialog = false },
+                    onSave = { name, type, balance, colorHex, iconName ->
+                        viewModel.createWallet(
+                            name = name,
+                            type = type,
+                            balance = balance,
+                            currency = "USD",
+                            colorHex = colorHex,
+                            iconName = iconName
+                        )
+                        showAddWalletDialog = false
                     }
                 )
             }
 
             state.incomeCategories.find { it.id == editingIncomeId }?.let { source ->
-                EditIncomeSourceDialog(
-                    source = source,
+                CategorySheet(
+                    title = R.string.register_edit_income_source,
+                    nameLabel = R.string.register_income_source_name,
+                    icons = categoryIncomeIcons,
+                    colors = categoryColors,
+                    defaultColor = categoryColors[7],
+                    showBudget = false,
+                    category = source,
                     onDismiss = { editingIncomeId = null },
-                    onSave = { updated ->
+                    deletion = CategoryDeletion(
+                        title = R.string.register_delete_income_source,
+                        message = stringResource(R.string.register_delete_income_source_message, source.name),
+                        onConfirm = {
+                            viewModel.deleteCategory(source)
+                            editingIncomeId = null
+                        }
+                    ),
+                    onSave = { name, _, colorHex, iconName ->
                         viewModel.updateCategory(
-                            id = updated.id,
-                            name = updated.name,
-                            type = updated.type,
-                            colorHex = updated.colorHex,
-                            iconName = updated.iconName,
-                            budgetLimit = updated.budgetLimit
+                            id = source.id,
+                            name = name,
+                            type = source.type,
+                            colorHex = colorHex,
+                            iconName = iconName,
+                            budgetLimit = source.budgetLimit
                         )
-                        editingIncomeId = null
-                    },
-                    onDelete = {
-                        viewModel.deleteCategory(source)
                         editingIncomeId = null
                     }
                 )
             }
 
             state.wallets.find { it.id == editingWalletId }?.let { wallet ->
-                EditWalletDialog(
+                WalletSheet(
                     wallet = wallet,
                     onDismiss = { editingWalletId = null },
-                    onSave = { updated ->
-                        viewModel.updateWallet(updated)
+                    onSave = { name, type, balance, colorHex, iconName ->
+                        viewModel.updateWallet(
+                            wallet.copy(name = name, type = type, balance = balance, colorHex = colorHex, iconName = iconName)
+                        )
                         editingWalletId = null
                     },
                     onDelete = {
@@ -653,19 +543,29 @@ fun RegisterScreenV2(
                         )
                     }
                 } else if (drop.sourceType == "INCOME") {
-                    TransactionDropDialogV2(
-                        drop = drop,
-                        onDismiss = { pendingDrop = null },
-                        onConfirm = { amount, note ->
-                            viewModel.addIncomeTransaction(
-                                walletId = drop.targetId,
-                                categoryId = drop.sourceId,
-                                amount = amount,
-                                note = note
-                            )
-                            pendingDrop = null
-                        }
-                    )
+                    val wallet = state.wallets.find { it.id == drop.targetId }
+                    if (wallet != null) {
+                        MovementEntryScreen(
+                            wallet = wallet,
+                            sourceName = drop.sourceName,
+                            targetName = wallet.name,
+                            targetIconName = wallet.iconName,
+                            targetColorHex = wallet.colorHex,
+                            showExpenseMode = false,
+                            requireFunds = false,
+                            onDismiss = { pendingDrop = null },
+                            onConfirm = { amount, note, _, date ->
+                                viewModel.addIncomeTransaction(
+                                    walletId = wallet.id,
+                                    categoryId = drop.sourceId,
+                                    amount = amount,
+                                    note = note,
+                                    date = date
+                                )
+                                pendingDrop = null
+                            }
+                        )
+                    }
                 } else {
                     val wallet = state.wallets.find { it.id == drop.sourceId }
                     val category = state.expenseCategories.find { it.id == drop.targetId }
@@ -695,52 +595,6 @@ fun RegisterScreenV2(
 
         }
     }
-}
-
-@Composable
-private fun TransactionDropDialogV2(
-    drop: PendingDropV2,
-    onDismiss: () -> Unit,
-    onConfirm: (amount: Double, note: String) -> Unit
-) {
-    var amount by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(stringResource(R.string.register_transaction_title, drop.sourceName, drop.targetName)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.home_add_income_to_wallet),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text(stringResource(R.string.label_amount)) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.label_note_optional)) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(amount.toDoubleOrNull() ?: 0.0, note) },
-                enabled = (amount.toDoubleOrNull() ?: 0.0) > 0.0
-            ) { Text(stringResource(R.string.action_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        }
-    )
 }
 
 @Composable
@@ -835,7 +689,7 @@ private fun WalletCardV2(
     } catch (_: Exception) {
         MaterialTheme.colorScheme.primary
     }
-    var itemBounds by remember { mutableStateOf(Rect.Zero) }
+    var itemOrigin by remember { mutableStateOf(Offset.Zero) }
     // pointerInput(Unit) no se reinicia: sin esto usaría los datos anteriores a una edición.
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
@@ -855,11 +709,11 @@ private fun WalletCardV2(
         modifier = modifier
             .fillMaxWidth()
             .scale(hoverScale)
-            .onGloballyPositioned { itemBounds = it.boundsInRoot(); onBoundsChanged(itemBounds) }
+            .onGloballyPositioned { itemOrigin = it.positionInRoot(); onBoundsChanged(it.boundsInRoot()) }
             .pointerInput(Unit) { detectTapGestures(onTap = { currentOnClick() }) }
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { touchOffset -> currentOnDragStart(itemBounds.topLeft + touchOffset) },
+                    onDragStart = { touchOffset -> currentOnDragStart(itemOrigin + touchOffset) },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         currentOnDragDelta(dragAmount)

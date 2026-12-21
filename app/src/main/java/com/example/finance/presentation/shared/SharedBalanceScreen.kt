@@ -1,6 +1,8 @@
 package com.example.finance.presentation.shared
 
 import com.example.finance.presentation.components.TranslatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -69,7 +71,7 @@ import com.example.finance.presentation.components.ModernCard
 import com.example.finance.presentation.components.StaggeredItem
 import com.example.finance.presentation.theme.FinTheme
 import com.example.finance.presentation.theme.MoneyDisplay
-import com.example.finance.presentation.transactions.AddTransactionSheet
+import com.example.finance.presentation.register.EditMovementScreen
 import com.example.finance.presentation.transactions.DeleteTransactionsDialog
 import com.example.finance.util.formatMoney
 import kotlinx.coroutines.launch
@@ -135,7 +137,17 @@ fun SharedBalanceScreen(viewModel: SharedBalanceViewModel = hiltViewModel()) {
             onDismiss = viewModel::cancelExpensePayment,
             onConfirm = { _, walletId, note -> viewModel.payExpense(walletId, note) },
             title = stringResource(R.string.shared_expense_pay_title),
-            summary = stringResource(R.string.shared_expense_pay_summary, expense.payerName, formatMoney(pending)),
+            summary = if (pending < expense.owedBy(state.currentUserId) - 0.005) {
+                stringResource(
+                    R.string.shared_expense_pay_summary_partial,
+                    expense.payerName,
+                    formatMoney(pending),
+                    formatMoney(expense.owedBy(state.currentUserId) - pending),
+                    formatMoney(expense.owedBy(state.currentUserId))
+                )
+            } else {
+                stringResource(R.string.shared_expense_pay_summary, expense.payerName, formatMoney(pending))
+            },
             note = stringResource(
                 R.string.shared_expense_pay_note,
                 expense.payerName,
@@ -161,15 +173,15 @@ fun SharedBalanceScreen(viewModel: SharedBalanceViewModel = hiltViewModel()) {
     }
 
     state.editingTransaction?.let { editing ->
-        AddTransactionSheet(
+        EditMovementScreen(
+            transaction = editing,
             wallets = state.wallets,
-            expenseCategories = state.expenseCategories,
-            incomeCategories = state.incomeCategories,
             onDismiss = viewModel::cancelTransactionChange,
-            title = stringResource(R.string.transactions_edit),
-            initialTransaction = editing,
-            onConfirm = { walletId, categoryId, amount, type, note, expenseMode, _ ->
-                viewModel.saveTransaction(walletId, categoryId, amount, type, note, expenseMode)
+            onDelete = { viewModel.startDeletingEdited() },
+            onSave = { amount, note, expenseMode, date ->
+                viewModel.saveTransaction(
+                    editing.walletId, editing.categoryId, amount, editing.type, note, expenseMode, date
+                )
             }
         )
     }
@@ -397,6 +409,7 @@ fun SharedBalanceScreen(viewModel: SharedBalanceViewModel = hiltViewModel()) {
                         expense = expense,
                         dimmed = state.paymentsAvailable && expense.isPaidFor(state.currentUserId) &&
                             expense.id !in state.revealedExpenseIds,
+                        progress = if (state.paymentsAvailable) expense.progressFor(state.currentUserId) else 0f,
                         onClick = { viewModel.onExpenseTapped(expense) },
                         canModify = expense.payerId == state.currentUserId,
                         onEdit = { viewModel.editExpense(expense) },
@@ -540,6 +553,7 @@ private fun formatPeriod(period: String): String = runCatching {
 private fun SharedExpenseRow(
     expense: SharedExpenseItem,
     dimmed: Boolean,
+    progress: Float,
     onClick: () -> Unit,
     canModify: Boolean,
     onEdit: () -> Unit,
@@ -559,6 +573,23 @@ private fun SharedExpenseRow(
     ) {
         // El filtro de pagada no debe cubrir el distintivo: debajo va el original.
         SharedExpenseCard(expense, translate = !dimmed)
+        // El fondo se va llenando de abajo hacia arriba conforme se paga; al llegar al 100 % queda la marca.
+        if (progress > 0f && !dimmed) {
+            val animated by animateFloatAsState(progress, label = "paidProgress")
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(MaterialTheme.shapes.large),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(animated)
+                        .background(FinTheme.colors.income.copy(alpha = 0.22f))
+                )
+            }
+        }
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.shared_expense_menu_edit)) },

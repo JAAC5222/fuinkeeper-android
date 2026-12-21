@@ -85,6 +85,10 @@ class CategoryDetailViewModel @Inject constructor(
         _uiEvent.send(context.getString(R.string.msg_category_updated))
     }
 
+    fun deleteCategory() = viewModelScope.launch {
+        uiState.value.category?.let { categoryRepository.deleteCategory(it) }
+    }
+
     fun updateMovement(transaction: Transaction, amount: Double, note: String) = viewModelScope.launch {
         if (amount <= 0) {
             _uiEvent.send(context.getString(R.string.err_amount_positive))

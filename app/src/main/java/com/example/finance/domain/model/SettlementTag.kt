@@ -14,3 +14,10 @@ object SettlementTag {
 
     fun strip(note: String): String = note.replaceFirst(prefix, "")
 }
+
+/**
+ * Un ingreso con marca de pago de deuda es dinero que te devuelven de un gasto compartido: es como un
+ * préstamo que te pagan, así que no cuenta como ingreso del mes.
+ */
+val Transaction.isDebtReimbursement: Boolean
+    get() = type == com.example.finance.data.local.entity.TransactionType.INCOME && SettlementTag.idOf(note) != null
