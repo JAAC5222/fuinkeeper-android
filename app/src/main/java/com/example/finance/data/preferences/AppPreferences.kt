@@ -33,6 +33,7 @@ class AppPreferences @Inject constructor(
         val KEY_HANDLED_SETTLEMENTS = stringSetPreferencesKey("handled_settlements")
         val KEY_SHARED_CREATE_ATTEMPTS = stringSetPreferencesKey("shared_create_attempts")
         val KEY_TRANSLATE_CONTENT = booleanPreferencesKey("translate_content")
+        val KEY_BANK_CAPTURE = booleanPreferencesKey("bank_capture")
         const val THEME_DARK   = "dark"
         const val THEME_LIGHT  = "light"
         const val THEME_SYSTEM = "system"
@@ -62,6 +63,13 @@ class AppPreferences @Inject constructor(
 
     suspend fun setTranslateContent(enabled: Boolean) {
         dataStore.edit { it[KEY_TRANSLATE_CONTENT] = enabled }
+    }
+
+    /** Leer las notificaciones de los bancos para proponer movimientos. Apagado por defecto. */
+    val bankCapture: Flow<Boolean> = dataStore.data.map { prefs -> prefs[KEY_BANK_CAPTURE] ?: false }
+
+    suspend fun setBankCapture(enabled: Boolean) {
+        dataStore.edit { it[KEY_BANK_CAPTURE] = enabled }
     }
 
     val setupComplete: Flow<Boolean> = dataStore.data.map { prefs ->

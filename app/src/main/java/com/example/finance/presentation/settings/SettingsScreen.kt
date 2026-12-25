@@ -1,5 +1,13 @@
 package com.example.finance.presentation.settings
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -125,6 +133,14 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+        // ── Bank notifications ────────────────────────────────────────────
+        StaggeredItem(index = 3) {
+            BankCaptureSection(
+                enabled = state.bankCapture,
+                onEnabledChange = viewModel::setBankCapture
+            )
         }
 
         // ── Sync section ──────────────────────────────────────────────────
@@ -308,3 +324,60 @@ private fun LangRadioRow(label: String, selected: Boolean, onClick: () -> Unit) 
         )
     }
 }
+
+@Composable
+private fun BankCaptureSection(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasAccess by remember { mutableStateOf(notificationAccessGranted(context)) }
+
+    // Se vuelve a revisar al regresar de los ajustes de Android.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) hasAccess = notificationAccessGranted(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    SettingsSection(stringResource(R.string.bank_settings_title), Icons.Filled.Sync) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(stringResource(R.string.bank_settings_switch), modifier = Modifier.weight(1f))
+            Switch(checked = enabled, onCheckedChange = null)
+        }
+        Text(
+            stringResource(R.string.bank_settings_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (enabled && !hasAccess) {
+            Text(
+                stringResource(R.string.bank_settings_needs_access),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        if (!hasAccess) {
+            TextButton(onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }) { Text(stringResource(R.string.bank_settings_grant_access)) }
+        } else {
+            Text(
+                stringResource(R.string.bank_settings_access_granted),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun notificationAccessGranted(context: Context): Boolean =
+    NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)

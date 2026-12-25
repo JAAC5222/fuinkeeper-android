@@ -47,6 +47,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.finance.R
+import com.example.finance.presentation.bank.PendingMovementsScreen
 import com.example.finance.presentation.budget.BudgetScreen
 import com.example.finance.presentation.categories.CategoryDetailScreen
 import com.example.finance.presentation.home.HomeScreen
@@ -170,7 +171,8 @@ fun MainNavigation(navController: NavHostController = rememberNavController()) {
                     onNavigateToTransactions = { navController.navigate(Screen.Transactions.route) },
                     onNavigateToBudget = { navController.navigate(Screen.Budget.route) },
                     onNavigateToStatistics = { navController.navigate(Screen.Statistics.route) },
-                    onNavigateToBalance = { navController.navigate(Screen.Balance.route) }
+                    onNavigateToBalance = { navController.navigate(Screen.Balance.route) },
+                    onNavigateToPending = { navController.navigate(Screen.PendingMovements.route) }
                 )
             }
             composable(Screen.Register.route) {
@@ -219,6 +221,13 @@ fun MainNavigation(navController: NavHostController = rememberNavController()) {
                 popEnterTransition = detailPopEnter(),
                 popExitTransition = detailPopExit()
             ) { StatisticsScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(
+                route = Screen.PendingMovements.route,
+                enterTransition = detailEnter(),
+                exitTransition = detailExit(),
+                popEnterTransition = detailPopEnter(),
+                popExitTransition = detailPopExit()
+            ) { PendingMovementsScreen(onNavigateBack = { navController.popBackStack() }) }
         }
     }
 }

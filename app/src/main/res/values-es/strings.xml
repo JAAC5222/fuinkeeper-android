@@ -395,6 +395,26 @@
     <string name="transactions_clear_filters">Limpiar filtros</string>
     <string name="stats_last_months">Últimos 6 meses</string>
     <string name="stats_cumulative_spending">Gasto acumulado del mes</string>
+    <string name="bank_settings_title">Movimientos de bancos</string>
+    <string name="bank_settings_switch">Proponer movimientos de BBVA y Nu</string>
+    <string name="bank_settings_help">Lee las notificaciones de las apps de BBVA y Nu y propone compras, depósitos y transferencias para que las confirmes. Solo se procesan en este teléfono.</string>
+    <string name="bank_settings_needs_access">Falta dar acceso a las notificaciones para que funcione.</string>
+    <string name="bank_settings_grant_access">Dar acceso a las notificaciones</string>
+    <string name="bank_settings_access_granted">Acceso a notificaciones concedido.</string>
+    <string name="bank_pending_title">Movimientos por confirmar</string>
+    <string name="bank_pending_empty">No hay movimientos por confirmar.</string>
+    <string name="bank_pending_possible_duplicate">Ya hay un movimiento con el mismo importe registrado cerca de esta fecha.</string>
+    <string name="bank_pending_dismiss">Descartar</string>
+    <string name="bank_pending_review">Revisar</string>
+    <string name="bank_pending_register">Registrar</string>
+    <string name="bank_kind_purchase">Compra</string>
+    <string name="bank_kind_deposit">Depósito</string>
+    <string name="bank_kind_transfer_out">Transferencia enviada</string>
+    <string name="bank_kind_transfer_in">Transferencia recibida</string>
+    <plurals name="bank_pending_banner">
+        <item quantity="one">%d movimiento del banco por confirmar</item>
+        <item quantity="other">%d movimientos del banco por confirmar</item>
+    </plurals>
 </resources>
 
 

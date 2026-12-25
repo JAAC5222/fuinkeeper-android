@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,10 +75,12 @@ fun HomeScreen(
     onNavigateToBudget: () -> Unit = {},
     onNavigateToStatistics: () -> Unit = {},
     onNavigateToBalance: () -> Unit = {},
+    onNavigateToPending: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     sharedBalanceViewModel: SharedBalanceViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingBank by viewModel.pendingBankMovements.collectAsStateWithLifecycle()
     val sharedState by sharedBalanceViewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -130,6 +134,23 @@ fun HomeScreen(
                         modifier = Modifier.padding(12.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        if (pendingBank > 0) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateToPending),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Text(
+                        text = pluralStringResource(R.plurals.bank_pending_banner, pendingBank, pendingBank),
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

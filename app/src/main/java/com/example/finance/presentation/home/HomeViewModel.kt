@@ -49,6 +49,7 @@ class HomeViewModel @Inject constructor(
     private val walletRepo: WalletRepository,
     private val categoryRepo: CategoryRepository,
     private val transactionRepo: TransactionRepository,
+    bankCapture: com.example.finance.data.repository.BankCaptureRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -57,6 +58,10 @@ class HomeViewModel @Inject constructor(
 
     private val _uiEvent = Channel<String>(Channel.BUFFERED)
     val uiEvent = _uiEvent.receiveAsFlow()
+
+    /** Movimientos de los bancos que esperan confirmación. */
+    val pendingBankMovements: StateFlow<Int> = bankCapture.observePendingCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     private val financialsFlow = combine(
         walletRepo.getTotalBalance(),

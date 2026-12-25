@@ -24,7 +24,8 @@ data class SettingsUiState(
     val isSyncing: Boolean = false,
     val lastSyncResult: SyncResult? = null,
     val profileName: String? = null,
-    val translateContent: Boolean = true
+    val translateContent: Boolean = true,
+    val bankCapture: Boolean = false
 )
 
 const val LANG_SYSTEM = "system"
@@ -44,8 +45,8 @@ class SettingsViewModel @Inject constructor(
         prefs.lastSyncAt,
         prefs.profileName,
         _syncState,
-        prefs.translateContent
-    ) { theme, lastSync, profile, extra, translate ->
+        combine(prefs.translateContent, prefs.bankCapture) { translate, bank -> translate to bank }
+    ) { theme, lastSync, profile, extra, (translate, bank) ->
         SettingsUiState(
             themeMode = theme,
             language = currentLanguageTag(),
@@ -53,7 +54,8 @@ class SettingsViewModel @Inject constructor(
             isSyncing = extra.isSyncing,
             lastSyncResult = extra.result,
             profileName = profile,
-            translateContent = translate
+            translateContent = translate,
+            bankCapture = bank
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsUiState())
 
@@ -72,6 +74,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setTranslateContent(enabled: Boolean) = viewModelScope.launch {
         prefs.setTranslateContent(enabled)
+    }
+
+    fun setBankCapture(enabled: Boolean) = viewModelScope.launch {
+        prefs.setBankCapture(enabled)
     }
 
     fun syncNow() {
